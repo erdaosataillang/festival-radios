@@ -129,3 +129,9 @@ Verify grading and connector checks with `node tests/mg12-patch.test.cjs` (16 te
 `mg12practice/node-board.js` replaces the connector selection form with movable equipment/channel blocks and SVG cables. Drag between output and input pins to connect; compatible cable types are inferred from the endpoints and validated by the existing patch model. Drag an occupied input end onto another input to repatch without deleting the original on an invalid drop. Click a cable and use the remove action (or keyboard Delete). Blocks keep their saved positions, with layout reset and canvas zoom/fit controls available.
 
 The board uses Pointer Events and pointer capture for mouse/touch, supports reverse-direction connections, edge auto-scroll, and keyboard/two-tap fallback. Connection state and all six graded exercises use the same model as before. Browser checks covered real pointer drags, visible SVG cable creation, moving a block with its wire attached, repatching, selecting/removing a wire, and grading a wire-dragged answer.
+
+## Direct panel patching
+
+The main panel's 「パネル配線」 control opens an equipment tray. Drag an output onto a photographed MG12 input jack, or drag an occupied jack to another input. The panel and block board share connections and quiz state. Nearby drops snap to the closest jack and show its channel name. Disabling patch mode restores the normal panel interaction.
+
+`patch-geometry.js` routes block-board wires around channel blocks and resolves drops from terminal geometry, avoiding CH2 wires hidden behind CH1. Browser checks verified a near-pin CH2 drop, direct panel CH2 connection, and synchronization between views. Geometry/connector checks: `node --test tests/mg12-geometry.test.cjs tests/mg12-patch.test.cjs` (24 assertions).
