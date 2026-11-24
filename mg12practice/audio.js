@@ -5,11 +5,11 @@
   const el=id=>document.getElementById(id),db=MixerAudioCore.db;
   chs.forEach(ch=>{const o=document.createElement('option');o.value=ch;o.textContent=ch;el('input-channel').append(o)});
   const selectedChannel=()=>el('input-channel').value;
-  function led(x,y,cls=''){const n=document.createElement('i');n.className='panel-led '+cls;n.style.left=(x-104-10.5)+'px';n.style.top=(y-150-4)+'px';el('controls').append(n);return n}
+  function led(x,y,cls=''){const n=document.createElement('i');n.className='panel-led '+cls;n.style.left=(x-104)+'px';n.style.top=(y-150)+'px';n.style.transform='translate(-50%,-50%)';el('controls').append(n);return n}
   const thresholds=[-1, -8, -12, -15, -18, -21, -24, -28, -33, -38, -43, -48];
   [1118,1168].forEach((x,i)=>panelLEDs.push(thresholds.map((_,j)=>{const n=led(x,643+j*18.1,j===0?'red':j<5?'yellow':'');n.dataset.meterChannel=i?'R':'L';return n})));
   const peakUntil=[0,0,0,0,0,0];
-  xs.slice(0,6).forEach(x=>peaks.push(led(x+24,1292,'peak-led')));
+  [[237.71,1291.68],[330.99,1291.68],[421.14,1291.68],[513.08,1292.13],[605.48,1291.68],[696.97,1291.68]].forEach(([x,y])=>peaks.push(led(x,y,'red peak-led')));
   const pflLED=led(1144,894),phantomLED=led(657,659,'red peak-led');
   function sync(){if(core){core.update();phantomLED.classList.toggle('active',!!state['MASTER_+48V']);pflLED.classList.toggle('active',core.anyPFL)}else{phantomLED.classList.toggle('active',!!state['MASTER_+48V']);pflLED.classList.toggle('active',chs.some(ch=>!!state[ch+'_PFL']))}}
   window.syncAudio=sync;sync();
@@ -33,6 +33,7 @@
   el('load-audio').onclick=()=>el('audio-file').click();el('audio-file').onchange=async ev=>{const file=ev.target.files[0];ev.target.value='';if(!file)return;const ch=selectedChannel(),t=token(ch);el('audio-status').textContent=ch+' 読み込み中';try{await ensure();if(file.size>150*1024*1024)throw new Error('150 MB以下の音声ファイルを選んでください');const bytes=await file.arrayBuffer();if(!current(ch,t))return;const buffer=await ctx.decodeAudioData(bytes);if(!current(ch,t))return;const s=newInput(ch,'file',file.name);s.buffer=buffer;core.strips[chs.indexOf(ch)].mono=chs.indexOf(ch)<4||(chs.indexOf(ch)<6&&buffer.numberOfChannels===1);core.update();play(s);toast(ch+' に音声を読み込みました')}catch(e){if(current(ch,t))failure(e)}};
   el('connect-mic').onclick=async()=>{const ch=selectedChannel(),t=token(ch);if(!navigator.mediaDevices?.getUserMedia)return failure(new Error('この環境ではマイクを利用できません。HTTPSのブラウザで開いてください'));pending.set(ch,t);el('connect-mic').disabled=true;try{await ensure();const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:1}});if(!current(ch,t)){stream.getTracks().forEach(n=>n.stop());return}const s=newInput(ch,'mic','端末のマイク');s.stream=stream;s.source=ctx.createMediaStreamSource(stream);s.source.connect(s.trim);s.playing=true;stream.getAudioTracks().forEach(track=>{track.onended=()=>{if(inputs.get(ch)===s){remove(ch);toast('マイク接続が終了しました')}}});render();updateStatus();toast(ch+' にマイクを接続しました')}catch(e){if(current(ch,t))failure(e)}finally{pending.delete(ch);el('connect-mic').disabled=pending.size>0}};
   el('demo-audio').onclick=async()=>{const ch=selectedChannel(),t=token(ch);try{await ensure();if(!current(ch,t))return;const s=newInput(ch,'demo','確認音（110 Hz・1 kHz・8 kHz）');const buffer=ctx.createBuffer(1,ctx.sampleRate*4,ctx.sampleRate),data=buffer.getChannelData(0);for(let i=0;i<data.length;i++){const t=i/ctx.sampleRate;data[i]=.15*(Math.sin(2*Math.PI*110*t)+Math.sin(2*Math.PI*1000*t)+Math.sin(2*Math.PI*8000*t))*(.65+.35*Math.cos(2*Math.PI*t))}s.buffer=buffer;play(s);toast(ch+' に確認用の音を入れました')}catch(e){failure(e)}};
+  window.mg12AudioMute=()=>{enabled=false;level()};
   el('output-toggle').onclick=async()=>{try{await ensure();enabled=!enabled;level()}catch(e){failure(e)}};el('output-volume').oninput=level;el('listen-output').onchange=()=>{if(core)connectOutput();updateStatus()};el('stop-audio').onclick=()=>{for(const ch of chs){token(ch);remove(ch)}enabled=false;level();toast('すべての入力と出力を停止しました')};
   el('quick-route').onclick=()=>{snapshot();const ch=selectedChannel();state[ch+'_ON']=1;state[ch+'_ST']=1;state[ch+'_FADER']=80;state['STEREO_ON']=1;state['STEREO_FADER']=80;repaint();toast(ch+' → STEREO を0 dBに設定しました')};
   function formatDB(v){return v<=-79.9?'−∞ dBFS':v.toFixed(1)+' dBFS'}

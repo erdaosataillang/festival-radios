@@ -1,0 +1,20 @@
+const assert=require('node:assert/strict'),P=require('../mg12practice/patch-core.js');let count=0;
+function check(name,fn){fn();count++;console.log('PASS '+name)}
+const p=(source,cable,target)=>({source,cable,target});
+check('SM58 to XLR input',()=>assert.equal(P.validate('sm58-out','xlr','ch1-xlr'),''));
+check('SM57 to XLR input',()=>assert.equal(P.validate('sm57-out','xlr','ch2-xlr'),''));
+check('RCA cable cannot connect XLR output',()=>assert.match(P.validate('sm58-out','rca','ch9-l-rca'),/機材側/));
+check('XLR cable cannot enter RCA input',()=>assert.match(P.validate('sm58-out','xlr','ch9-l-rca'),/MG12側/));
+check('AES cannot connect analog XLR',()=>assert.match(P.validate('cd-aes','xlr','ch1-xlr'),/デジタル/));
+check('SPDIF cannot connect analog RCA',()=>assert.match(P.validate('cd-spdif','rca','ch9-l-rca'),/デジタル/));
+check('combo socket cannot accept two plugs',()=>assert.match(P.validate('sm57-out','xlr-trs','ch1-trs',[p('sm58-out','xlr','ch1-xlr')]),/使用中/));
+check('RCA and TRS share same stereo input side',()=>assert.match(P.validate('cd-xlr-l','xlr-trs','ch9-l-trs',[p('cd-rca-l','rca','ch9-l-rca')]),/使用中/));
+check('source can only be patched once',()=>assert.match(P.validate('sm58-out','xlr','ch2-xlr',[p('sm58-out','xlr','ch1-xlr')]),/接続済み/));
+check('condenser requires phantom power',()=>{const q=P.questions[2],patch=[p('condenser-out','xlr','ch3-xlr')];assert.match(P.grade(q,patch,{})[0],/48V/);assert.deepEqual(P.grade(q,patch,{'MASTER_+48V':1}),[])});
+check('dynamic mic works with phantom off',()=>assert.deepEqual(P.grade(P.questions[0],[p('sm58-out','xlr','ch1-xlr')],{}),[]));
+check('condenser TRS is not correct for phantom exercise',()=>assert.ok(P.grade(P.questions[2],[p('condenser-out','xlr-trs','ch3-trs')],{'MASTER_+48V':1}).length));
+check('reversed CD L/R is rejected',()=>assert.ok(P.grade(P.questions[3],[p('cd-rca-l','rca','ch9-r-rca'),p('cd-rca-r','rca','ch9-l-rca')],{}).length));
+check('CD balanced output supports XLR to TRS',()=>assert.equal(P.validate('cd-xlr-l','xlr-trs','ch5-l-trs'),''));
+check('all six quiz solutions pass',()=>{for(const q of P.questions){const settings=Object.fromEntries(q.settings.map(([key,value])=>[key,value]));assert.deepEqual(P.grade(q,q.expected.map(x=>p(...x)),settings),[],q.id)}});
+check('unspecified extra patch fails the quiz',()=>assert.ok(P.grade(P.questions[0],[p('sm58-out','xlr','ch1-xlr'),p('sm57-out','xlr','ch2-xlr')],{}).length));
+console.log(`${count}/${count} passed`);

@@ -115,3 +115,11 @@ LMC側の `receipt-authorize.html` と、専用API `receiptApi` をPKCE S256の�
 - This release used the existing complete `public/` export, after verifying 12 existing production resources matched it. `firebase.mg12-release.json` publishes that prepared export without rerunning unrelated app preparation.
 - Publish prepared files: `firebase deploy --config firebase.mg12-release.json --only hosting:portal --project urakata-app --non-interactive`.
 - Production checks: path redirect, HTML/JS/CSS/image content, portal listing, page-specific microphone policy, and live test-signal meters.
+
+## MG12 patch exercises
+
+`mg12practice/patch-core.js` defines the equipment, cable compatibility, MG12 input sockets and six graded exercises. `patch.js` provides free patching, input-socket overlays, connection persistence, hints, feedback and quiz results. Quiz mode mutes device output, keeps a backup of mixer settings/patches, and restores it when finishing or reloading. Patching is educational; source audio is assigned through the existing channel audio controls.
+
+Equipment: TASCAM SS-CDR250N (analog XLR/RCA L/R and digital distractors), Shure SM58, Shure SM57, and a generic XLR condenser microphone requiring 48 V. Tasks cover mic patching, phantom power, stereo L/R, PAD/PAN with line-level XLR, and routing to STEREO. Reference links are in the patch dialog.
+
+Verify grading and connector checks with `node tests/mg12-patch.test.cjs` (16 tests). Browser checks completed all six questions, including a wrong phantom-power answer followed by correction on the panel and restoration of the original state. Channel PEAK lamp centers were measured from the panel image; browser verification confirmed red (`rgb(255, 68, 39)`) at the measured position. Source audio output remains muted during these checks.
