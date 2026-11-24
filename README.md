@@ -123,3 +123,9 @@ LMC側の `receipt-authorize.html` と、専用API `receiptApi` をPKCE S256の�
 Equipment: TASCAM SS-CDR250N (analog XLR/RCA L/R and digital distractors), Shure SM58, Shure SM57, and a generic XLR condenser microphone requiring 48 V. Tasks cover mic patching, phantom power, stereo L/R, PAD/PAN with line-level XLR, and routing to STEREO. Reference links are in the patch dialog.
 
 Verify grading and connector checks with `node tests/mg12-patch.test.cjs` (16 tests). Browser checks completed all six questions, including a wrong phantom-power answer followed by correction on the panel and restoration of the original state. Channel PEAK lamp centers were measured from the panel image; browser verification confirmed red (`rgb(255, 68, 39)`) at the measured position. Source audio output remains muted during these checks.
+
+## Cable-drag patch board
+
+`mg12practice/node-board.js` replaces the connector selection form with movable equipment/channel blocks and SVG cables. Drag between output and input pins to connect; compatible cable types are inferred from the endpoints and validated by the existing patch model. Drag an occupied input end onto another input to repatch without deleting the original on an invalid drop. Click a cable and use the remove action (or keyboard Delete). Blocks keep their saved positions, with layout reset and canvas zoom/fit controls available.
+
+The board uses Pointer Events and pointer capture for mouse/touch, supports reverse-direction connections, edge auto-scroll, and keyboard/two-tap fallback. Connection state and all six graded exercises use the same model as before. Browser checks covered real pointer drags, visible SVG cable creation, moving a block with its wire attached, repatching, selecting/removing a wire, and grading a wire-dragged answer.
