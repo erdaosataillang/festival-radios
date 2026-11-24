@@ -135,3 +135,16 @@ The board uses Pointer Events and pointer capture for mouse/touch, supports reve
 The main panel's 「パネル配線」 control opens an equipment tray. Drag an output onto a photographed MG12 input jack, or drag an occupied jack to another input. The panel and block board share connections and quiz state. Nearby drops snap to the closest jack and show its channel name. Disabling patch mode restores the normal panel interaction.
 
 `patch-geometry.js` routes block-board wires around channel blocks and resolves drops from terminal geometry, avoiding CH2 wires hidden behind CH1. Browser checks verified a near-pin CH2 drop, direct panel CH2 connection, and synchronization between views. Geometry/connector checks: `node --test tests/mg12-geometry.test.cjs tests/mg12-patch.test.cjs` (24 assertions).
+
+## Shared-host deployment safety
+
+`app.urakatabu.com` is served by the `urakata-app-portal` hosting site. A release replaces the entire site; uploading only LMC removes unrelated apps. Use the latest portal `main` and the complete build:
+
+```sh
+node scripts/prepare-pages.mjs
+firebase deploy --only hosting:portal --project urakata-app --non-interactive
+```
+
+LMC defaults to a fresh checkout of its remote main branch; an explicit `LMC_APP_SOURCE` can pin a reviewed checkout. The old implicit sibling checkout is no longer used. Both hosting configurations run `scripts/verify-hosting.mjs`: it checks the required app manifest, the currently published app list, built entry points and shared resources. Missing apps or an unavailable production check stop deployment. Keep `hosting-apps.json` synchronized with intentional directory changes. Tests: `node --test tests/hosting.test.mjs`.
+
+MG12 source changes and the hosting protections must be pushed to the portal repository; deployments from an older source tree will otherwise restore an outdated app list. The prepared MG12 config is retained for reviewed complete exports only.

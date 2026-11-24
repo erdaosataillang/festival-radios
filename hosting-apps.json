@@ -1,0 +1,29 @@
+[
+  {
+    "id": "festival-radios"
+  },
+  {
+    "id": "recipt"
+  },
+  {
+    "id": "invoice"
+  },
+  {
+    "id": "stage-plan"
+  },
+  {
+    "id": "lightingconsole",
+    "path": "Lightingconsole"
+  },
+  {
+    "id": "mg12practice"
+  },
+  {
+    "id": "lmc-admin",
+    "url": "https://app.urakatabu.com/lmc/app/admin"
+  },
+  {
+    "id": "urakata-cms",
+    "url": "https://admin.urakatabu.com"
+  }
+]

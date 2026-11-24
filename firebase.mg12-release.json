@@ -71,6 +71,9 @@
             }
           ]
         }
+      ],
+      "predeploy": [
+        "node scripts/verify-hosting.mjs"
       ]
     }
   ]

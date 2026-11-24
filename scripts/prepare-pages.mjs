@@ -11,9 +11,7 @@ const runFile=promisify(execFile);
 async function exists(path){try{await access(path);return true;}catch{return false;}}
 async function locateLmcSource(){
   const configured=process.env.LMC_APP_SOURCE?resolve(process.env.LMC_APP_SOURCE):'';
-  if(configured&&await exists(join(configured,'admin','index.html')))return configured;
-  const sibling=resolve(root,'../lmc-app');
-  if(await exists(join(sibling,'admin','index.html')))return sibling;
+  if(configured){if(!await exists(join(configured,'admin','index.html')))throw new Error('Invalid LMC_APP_SOURCE');return configured;}
   const checkout=await mkdtemp(join(tmpdir(),'lmc-app-'));
   await runFile('git',['clone','--depth','1','https://github.com/erdaosataillang/lmc-app.git',checkout]);
   return checkout;
