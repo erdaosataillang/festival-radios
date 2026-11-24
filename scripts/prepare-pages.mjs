@@ -33,7 +33,17 @@ async function copyLmcApp(){
   await cp(join(source,'css'),join(output,'css'),{recursive:true});
   await cp(join(source,'js'),join(output,'js'),{recursive:true});
   await cp(join(source,'assets','lmc-wave-loader.svg'),join(output,'assets','lmc-wave-loader.svg'));
-  await cp(join(source,'image-cache-sw.js'),join(output,'image-cache-sw.js'));
+  await cp(join(source,'image-cache-sw.js'),join(appOutput,'image-cache-sw.js'));
+  // 旧版はドメイン全体をscopeにしていたため、既存端末の登録とキャッシュを安全に解除する。
+  await writeFile(join(output,'image-cache-sw.js'),`self.addEventListener('install',event=>{self.skipWaiting();});
+self.addEventListener('activate',event=>{event.waitUntil((async()=>{
+  const names=await caches.keys();
+  await Promise.all(names.filter(name=>name.startsWith('lmc-images-')).map(name=>caches.delete(name)));
+  await self.registration.unregister();
+  const clients=await self.clients.matchAll({type:'window'});
+  for(const client of clients)client.navigate(client.url);
+})());});
+`);
 }
 const apps=JSON.parse(await readFile(join(root,'apps.json'),'utf8'));
 const seen=new Set();
@@ -41,12 +51,13 @@ for(const app of apps){
   if(!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(app.id)||seen.has(app.id))throw new Error('Invalid or duplicate app id');
   seen.add(app.id);
   if(app.url){if(new URL(app.url).protocol!=='https:')throw new Error('Invalid app URL');continue;}
-  if((await lstat(join(root,app.id))).isSymbolicLink())throw new Error('App directories cannot be symlinks');
-  await readFile(join(root,app.id,'index.html'));
+  if(app.path!==undefined && (typeof app.path!=='string'||app.path.toLowerCase()!==app.id))throw new Error('Invalid app path');
+  if((await lstat(join(root,app.path??app.id))).isSymbolicLink())throw new Error('App directories cannot be symlinks');
+  await readFile(join(root,app.path??app.id,'index.html'));
 }
 await rm(output,{recursive:true,force:true});await mkdir(output,{recursive:true});
 for(const name of ['index.html','apps.json','CNAME','assets'])await cp(join(root,name),join(output,name),{recursive:true});
-for(const app of apps.filter(app=>!app.url))await cp(join(root,app.id),join(output,app.id),{recursive:true});
+for(const app of apps.filter(app=>!app.url))await cp(join(root,app.path??app.id),join(output,app.path??app.id),{recursive:true});
 await cp(join(root,'receipt-backend/functions/stage-catalog.json'),join(output,'stage-plan/catalog.json'));
 await copyLmcApp();
 await writeFile(join(output,'.nojekyll'),'');

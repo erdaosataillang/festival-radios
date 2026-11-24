@@ -24,6 +24,13 @@
     "icon": "stage"
   },
   {
+    "id": "lightingconsole",
+    "title": "照明卓",
+    "description": "CODE Mini 1000T Proのページ切替・Playback・MIDI設定",
+    "icon": "stage",
+    "path": "Lightingconsole"
+  },
+  {
     "id": "lmc-admin",
     "title": "LMCアプリ（管理）",
     "description": "LMCアプリの管理画面",

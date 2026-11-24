@@ -1,7 +1,7 @@
 import './account-header.js?v=lmc-dialog-1';
 
 const account = document.querySelector('urakata-account');
-const login = () => location.assign('./invoice/');
+const login = () => location.assign(new URL('../invoice/', import.meta.url));
 account.setProfile(null, {login});
 
 try {

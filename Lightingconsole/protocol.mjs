@@ -1,0 +1,20 @@
+// CODE Mini 1000T Pro manual §8.2.3. Page and playback indices are zero-based.
+export const playbackPage = (channel, page) => [0xb0 | channel, page, 0];
+export const playbackLevel = (channel, slot, level) => [0x90 | channel, slot, level];
+
+export function readPlayback(channel, [status, index, value]) {
+  if (status === (0xb0 | channel) && index >= 0 && index < 40 && value === 0) {
+    return { page: index };
+  }
+  if (status === (0x90 | channel) && index >= 0 && index < 15 && value >= 0 && value <= 127) {
+    return { slot: index, level: value };
+  }
+  return null;
+}
+
+export function shapeValue(frames, phase) {
+  const position = phase * frames.length;
+  const index = Math.floor(position);
+  const start = frames[index];
+  return start + (frames[(index + 1) % frames.length] - start) * (position - index);
+}

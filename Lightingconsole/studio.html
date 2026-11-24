@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="CODE Mini 1000T Pro用MIDIプレイバック操作とシェイププレビュー">
+<title>CODE Playback Studio</title>
+<link rel="stylesheet" href="studio.css">
+<header class="console-header">
+  <div class="identity"><small>CODE MINI 1000T PRO</small><h1 id="screenTitle">Go Page</h1></div>
+  <div class="launcher-tools">
+    <button type="button" id="homeJump" hidden>Go Page</button>
+    <button type="button" id="editLegends" aria-pressed="false">ラベル編集</button>
+    <button type="button" id="setupJump">MIDI設定</button>
+    <button type="button" id="deckJump">Playback</button>
+  </div>
+  <output id="mode" role="status">MIDI OFF</output>
+</header>
+<main id="pageHome" class="page-home" aria-label="Go Page">
+  <div class="page-heading">
+    <output id="homePage" aria-live="polite">PAGE 01</output>
+    <p id="message" role="status">MIDI出力 OFF</p>
+  </div>
+  <div id="pageGrid" class="page-grid" aria-label="40ページ"></div>
+</main>
+<dialog id="legendDialog" aria-labelledby="legendTitle">
+  <form id="legendForm">
+    <h2 id="legendTitle">ページラベル</h2>
+    <label>名前 <input id="pageLegend" type="text" maxlength="32" autocomplete="off"></label>
+    <div class="controls">
+      <label>色 1 <select id="pageColor"></select></label>
+      <label>色 2 <select id="pageColor2"></select></label>
+    </div>
+    <div class="controls legend-actions">
+      <button type="button" id="cancelLegend">キャンセル</button>
+      <button type="submit">保存</button>
+    </div>
+  </form>
+</dialog>
+<main id="operationDesk" hidden>
+  <div class="console-screen">
+  <div class="workspaces">
+    <section id="liveDeck" class="window cue-window" aria-labelledby="cueTitle">
+      <div class="titlebar bar"><h2 id="cueTitle">Playback Workspace</h2></div>
+      <div id="cueGrid" class="cue-grid" aria-label="Playback選択"></div>
+      <div class="cue-editor controls">
+        <label>名前 <input id="cueName" type="text" maxlength="24" autocomplete="off"></label>
+        <label>Rate <select id="cueRate"></select></label>
+      </div>
+    </section>
+    <div id="program" class="lower" hidden>
+      <section class="window rate-window" aria-labelledby="rateTitle">
+        <h2 class="titlebar" id="rateTitle">Rate Masters</h2>
+        <div class="window-body">
+          <p>ローカルShapeの再生レート</p>
+          <div id="rates" class="rates"></div>
+        </div>
+      </section>
+      <section class="window shape-window" aria-labelledby="shapeTitle">
+        <h2 class="titlebar" id="shapeTitle">Key Frame Shapes</h2>
+        <div class="window-body">
+          <div class="controls"><label>Playback <select id="shapeSlot"></select></label><label>BPM <input id="bpm" type="number" value="120" min="1" max="400"></label><button id="shapePlay">再生</button></div>
+          <div id="frames"></div>
+          <div class="shape-footer"><button id="addFrame">フレームを追加</button><div class="meter"><div id="shapeMeter"></div></div><output id="shapeReadout">0%</output></div>
+        </div>
+      </section>
+    </div>
+    <section class="window midi-window" id="midi" hidden aria-labelledby="midiTitle">
+      <h2 class="titlebar" id="midiTitle">MIDI Setup</h2>
+      <div class="window-body">
+        <p>CODE本体を Slave Mode に設定し、MIDIチャンネルを合わせてください。</p>
+        <div class="controls"><button id="connect">MIDI機器を検出</button><label>入力 <select id="midiIn"><option value="">選択なし</option></select></label><label>出力 <select id="midiOut"><option value="">選択なし</option></select></label><label>チャンネル <select id="channel"></select></label><label class="arm"><input type="checkbox" id="arm" disabled> 送信を有効化</label></div>
+        <div class="bar"><h3>MIDIログ</h3><button id="clear">ログを消去</button></div>
+        <pre id="log" tabindex="0" aria-label="MIDI送受信ログ"></pre>
+      </div>
+    </section>
+  </div>
+  <aside class="window desk-sidebar" aria-label="運用ステータス">
+    <h2 class="titlebar">Show Control</h2>
+    <div class="desk-status"><output id="activePage">PAGE 01</output><output id="activeCount">0 ACTIVE</output></div>
+    <h3 class="sidebar-label">Active Playbacks</h3>
+    <div id="activeCues" class="active-cues"></div>
+    <h3 class="sidebar-label">Workspaces</h3>
+  <nav aria-label="ワークスペース">
+    <button type="button" data-workspace="liveDeck" aria-pressed="true" aria-controls="liveDeck">Playbacks</button>
+    <button type="button" data-workspace="program" aria-pressed="false" aria-controls="program">Rate / Shapes</button>
+    <button type="button" data-workspace="midi" aria-pressed="false" aria-controls="midi" id="midiJump">MIDI Setup</button>
+  </nav>
+  </aside>
+  <aside class="window command-window" aria-labelledby="commandTitle">
+    <h2 class="titlebar" id="commandTitle">操作メニュー</h2>
+    <div id="commandPrompt" class="command-prompt" role="status"></div>
+    <div id="softkeys" class="softkeys" aria-label="ソフトキー">
+      <button type="button" id="softA"><kbd>A</kbd><span></span></button>
+      <button type="button" id="softB"><kbd>B</kbd><span></span></button>
+      <button type="button" id="softC"><kbd>C</kbd><span></span></button>
+      <button type="button" id="softD"><kbd>D</kbd><span></span></button>
+      <button type="button" id="softE"><kbd>E</kbd><span></span></button>
+      <button type="button" id="softF"><kbd>F</kbd><span></span></button>
+      <button type="button" id="softG"><kbd>G</kbd><span></span></button>
+    </div>
+  </aside>
+  </div>
+  <section class="window playback-window" aria-label="PlaybackページとMIDI状態">
+    <div class="page-controls controls"><button id="previous" aria-label="前のページ">前へ</button><label>移動先 <select id="page"></select></label><button id="next" aria-label="次のページ">次へ</button><button id="goPage">Go Page</button></div>
+    <p id="deskMessage" role="status">MIDI出力 OFF</p>
+  </section>
+</main>
+<script type="module" src="studio.mjs"></script>
+</html>
