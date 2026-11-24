@@ -31,6 +31,12 @@
     "path": "Lightingconsole"
   },
   {
+    "id": "mg12practice",
+    "title": "MG12 操作練習",
+    "description": "MG12のパネル操作・音声入力・ミキシングを練習",
+    "icon": "stage"
+  },
+  {
     "id": "lmc-admin",
     "title": "LMCアプリ（管理）",
     "description": "LMCアプリの管理画面",

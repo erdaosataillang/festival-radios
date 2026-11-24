@@ -105,3 +105,13 @@ LMC側の `receipt-authorize.html` と、専用API `receiptApi` をPKCE S256の�
 数量・税抜単価から明細金額を算出し、税率0/8/10%を選択できます。数量は小数点以下3桁まで、明細と税額の円未満は切り捨て。ブラウザとAPIは同じ整数計算処理を使います。明細は25行までのA4・1ページです。例の59091円に10%を加えると税込65000円になります。口座番号は文字列で保存し先頭のゼロを保持します。
 
 請求書の下書きは `receiptUsers/{uid}/invoiceDrafts`、発行済みは `receiptUsers/{uid}/invoices` に保存します。領収書の記録とは分離し、監査ログにはdocumentTypeを付けます。請求書専用の認証チャレンジを領収書の発行に流用できません。認証用ページはLMCリポジトリ内の `invoice-authorize.html` です。見本に含まれる個人情報・口座・印影は公開ソースに含めません。
+
+## MG12 practice hosting
+
+- Published URL: https://app.urakatabu.com/mg12practice/ (the path without a trailing slash redirects automatically).
+- Source assets: `mg12practice/`, copied from the MG12 training app's verified build. Listed in `apps.json`, so the normal portal preparation script includes it in future builds.
+- Only `/mg12practice` and its descendants allow `microphone=(self)`; the other portal pages retain their microphone restriction.
+- The original MG12 panel design and local audio processing are retained. The shared account component is loaded from the portal assets.
+- This release used the existing complete `public/` export, after verifying 12 existing production resources matched it. `firebase.mg12-release.json` publishes that prepared export without rerunning unrelated app preparation.
+- Publish prepared files: `firebase deploy --config firebase.mg12-release.json --only hosting:portal --project urakata-app --non-interactive`.
+- Production checks: path redirect, HTML/JS/CSS/image content, portal listing, page-specific microphone policy, and live test-signal meters.
