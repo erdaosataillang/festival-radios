@@ -229,6 +229,18 @@
   }
   [hidden] { display: none !important; }
   .workspace-frame { width: 100%; flex: 1; min-height: 0; border: 0; }
+  #monitorWindow {
+    width: min(660px, 94vw); max-height: 88dvh; padding: 0; overflow: auto;
+    color: var(--text); background: var(--win); border: 1px solid var(--border); border-radius: 6px;
+  }
+  #monitorWindow::backdrop { background: #000a; }
+  .monitor-body { display: grid; gap: 10px; padding: 12px; }
+  .monitor-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+  .monitor-controls label { display: grid; gap: 4px; }
+  #monitorLog {
+    height: min(40vh, 270px); margin: 0; padding: 8px; overflow: auto;
+    white-space: pre-wrap; overflow-wrap: anywhere; background: #111; border: 1px solid var(--border);
+  }
 </style>
 </head>
 <body>
@@ -253,6 +265,7 @@
         <button type="button" class="key" id="btnLegend" aria-pressed="false">Set Legend</button>
         <button type="button" class="key" id="btnShows">Shows</button>
         <button type="button" class="key" id="btnSetup">MIDI Setup</button>
+        <button type="button" class="key" id="btnMonitor" aria-haspopup="dialog">MIDI Monitor</button>
         <button type="button" class="key on" id="workspaceGo" aria-pressed="true" aria-controls="goWorkspace">Go Page</button>
         <button type="button" class="key" id="workspaceStudio" aria-pressed="false" aria-controls="studioWorkspace">Playback Studio</button>
         <button type="button" class="key" id="btnPrevPage" disabled>Previous Page</button>
@@ -404,6 +417,18 @@
     </div>
   </div>
 </div>
+
+<dialog id="monitorWindow" aria-labelledby="monitorTitle">
+  <div class="wtitle"><span id="monitorTitle">MIDI Monitor</span><button type="button" class="key xbtn" id="monitorX" aria-label="閉じる">✕</button></div>
+  <div class="monitor-body">
+    <div class="monitor-controls">
+      <label>MIDI INPUT <select id="monitorInput"></select></label>
+      <button type="button" class="key" id="monitorClear">ログを消去</button>
+    </div>
+    <div id="monitorStatus" role="status"></div>
+    <pre id="monitorLog" tabindex="0" aria-label="MIDI受信ログ"></pre>
+  </div>
+</dialog>
 
 <script>
 (() => {
@@ -562,7 +587,65 @@
   function outputs() { const l = []; if (midi) midi.outputs.forEach(o => l.push(o)); return l; }
   function targets() { const o = outputs(); return state.outputId === "all" ? o : o.filter(x => x.id === state.outputId); }
   function send(bytes) { targets().forEach(o => { try { o.send(bytes); } catch (e) {} }); }
+  const monitorWindow = $("monitorWindow");
+  const monitorInput = $("monitorInput");
+  const monitorLog = $("monitorLog");
+  const monitorLines = [];
+  let monitorPort = null;
+
+  function describeMidi(data) {
+    const [status, index, value] = data;
+    if (data.length !== 3 || (status & 0xF0) !== 0xB0) return "";
+    const channel = (status & 0x0F) + 1;
+    if (value === 0 && index < PAGES) return "CH " + channel + " · PB Page " + (index + 1);
+    if (value === 2 && index < 20) return "CH " + channel + " · Fixed Page " + (index + 1);
+    return "";
+  }
+  function logMidi({data}) {
+    const bytes = Array.from(data, value => value.toString(16).padStart(2, "0").toUpperCase()).join(" ");
+    const detail = describeMidi(data);
+    monitorLines.push(new Date().toLocaleTimeString("ja-JP", {hour12: false}) + "  RX  " + bytes + (detail ? "  " + detail : ""));
+    if (monitorLines.length > 120) monitorLines.shift();
+    monitorLog.textContent = monitorLines.join("\n");
+    monitorLog.scrollTop = monitorLog.scrollHeight;
+  }
+  function bindMonitor(port) {
+    if (monitorPort === port) return;
+    monitorPort?.removeEventListener("midimessage", logMidi);
+    monitorPort = port;
+    monitorPort?.addEventListener("midimessage", logMidi);
+  }
+  function refreshMonitor() {
+    if (!monitorWindow.open) return;
+    const ports = Array.from(midi?.inputs?.values() ?? []).filter(port => port.state === "connected");
+    const selected = monitorInput.value;
+    monitorInput.replaceChildren(new Option("選択なし", ""));
+    for (const port of ports) monitorInput.add(new Option(port.name || port.id, port.id));
+    const port = ports.find(port => port.id === selected) ?? (ports.length === 1 ? ports[0] : null);
+    monitorInput.value = port?.id || "";
+    bindMonitor(port);
+    $("monitorStatus").textContent = port ? "受信待機中 · " + (port.name || port.id) :
+      !midi ? "Web MIDIを利用できません。" :
+      !ports.length ? "接続中のMIDI入力がありません。" : "監視するMIDI入力を選択してください。";
+  }
+  $("btnMonitor").addEventListener("click", () => {
+    monitorWindow.showModal();
+    refreshMonitor();
+  });
+  $("monitorX").addEventListener("click", () => monitorWindow.close());
+  monitorWindow.addEventListener("close", () => bindMonitor(null));
+  monitorInput.addEventListener("change", () => {
+    const port = midi?.inputs?.get(monitorInput.value);
+    bindMonitor(port?.state === "connected" ? port : null);
+    $("monitorStatus").textContent = monitorPort ? "受信待機中 · " + (monitorPort.name || monitorPort.id) : "MIDI入力を選択してください。";
+  });
+  $("monitorClear").addEventListener("click", () => {
+    monitorLines.length = 0;
+    monitorLog.textContent = "";
+  });
+
   function refreshMidiUI() {
+    refreshMonitor();
     const dot = $("midiDot"), name = $("midiName");
     $("midiCh").textContent = "CH " + state.channel;
     if (!midi) { dot.classList.remove("on"); name.textContent = "WEB MIDI NOT AVAILABLE"; return; }
