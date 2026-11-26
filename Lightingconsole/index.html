@@ -177,7 +177,7 @@
   #app { padding: 4px; }
   .workspace {
     flex: 1; min-height: 0; display: grid;
-    grid-template-columns: minmax(0, 1fr) clamp(90px, 11vw, 144px); gap: 4px;
+    grid-template-columns: minmax(0, 1fr) clamp(130px, 16vw, 205px); gap: 4px;
   }
   .workspace > .window { min-width: 0; border-radius: 3px; }
   .workspace .wtitle { height: 27px; padding-inline: 7px; font-size: .875rem; }
@@ -196,8 +196,8 @@
   .command-body { display: flex; flex-direction: column; gap: 4px; min-height: 0; overflow: auto; padding: 3px; }
   .command-menu .key {
     position: relative; isolation: isolate; flex: none;
-    height: clamp(42px, 9vh, 72px); padding: 3px 12px 3px 5px;
-    font-size: .8125rem; line-height: 1.15; border: 0; border-radius: 0;
+    height: clamp(48px, 9vh, 78px); padding: 3px 12px 3px 5px;
+    font-size: .9375rem; line-height: 1.15; border: 0; border-radius: 0;
     background: transparent; box-shadow: none;
   }
   .command-menu .key::before, .command-menu .key::after {
@@ -221,41 +221,19 @@
   .midi-line .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--danger); flex: none; }
   .midi-line .dot.on { background: var(--ok); }
   @media (max-width: 620px) {
-    .workspace { grid-template-columns: minmax(0, 1fr) 78px; }
+    .workspace { grid-template-columns: minmax(0, 1fr) 100px; }
     .workspace .grid { padding: 2px; gap: 2px; }
     .command-menu { grid-template-columns: 12px minmax(0, 1fr); }
     .command-body { padding: 2px; }
-    .command-menu .key { font-size: .6875rem; padding-right: 8px; }
+    .command-menu .key { font-size: .75rem; padding-right: 8px; }
   }
   [hidden] { display: none !important; }
-  .workspace.has-picker {
-    grid-template-columns: minmax(0, 1fr) clamp(102px, 13vw, 175px) clamp(90px, 11vw, 144px);
-  }
-  .workspace-picker { min-height: 0; }
-  .workspace-keys {
-    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-content: start; gap: 4px; padding: 4px; overflow: auto;
-  }
-  .workspace-keys .key {
-    min-width: 0; height: auto; min-height: 50px; padding: 4px;
-    font-size: .75rem; line-height: 1.2; overflow-wrap: anywhere;
-  }
   .workspace-frame { width: 100%; flex: 1; min-height: 0; border: 0; }
-  @media (max-width: 720px) {
-    .workspace.has-picker {
-      grid-template-columns: minmax(0, 1fr) 78px;
-      grid-template-rows: minmax(0, 1fr) auto;
-    }
-    .workspace-picker { grid-column: 1; grid-row: 2; }
-    .workspace-keys { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-    .workspace-keys .key { min-height: 42px; }
-    .workspace.has-picker .command-menu { grid-column: 2; grid-row: 1 / -1; }
-  }
 </style>
 </head>
 <body>
 <div id="app">
-  <div class="workspace has-picker" id="workspaceLayout">
+  <div class="workspace">
     <div class="window" id="goWorkspace">
       <div class="wtitle">
         <svg viewBox="0 0 24 24" fill="none" stroke="#ddd" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
@@ -268,23 +246,15 @@
       <p id="studioLoadError" hidden>Playback Studioを読み込めませんでした。<a href="./studio.html">別画面で開く</a></p>
       <iframe class="workspace-frame" id="studioFrame" title="Playback Studio" allow="midi 'self'"></iframe>
     </section>
-    <section class="window workspace-picker" id="workspacePicker" aria-labelledby="workspaceTitle">
-      <div class="wtitle" id="workspaceTitle">Workspaces</div>
-      <div class="workspace-keys">
-        <button type="button" class="key on" id="workspaceGo" aria-pressed="true" aria-controls="goWorkspace">Go Page</button>
-        <button type="button" class="key" id="workspaceStudio" aria-pressed="false" aria-controls="studioWorkspace">Playback Studio</button>
-        <button type="button" class="key" id="workspaceShows">Shows</button>
-        <button type="button" class="key" id="workspaceSetup">MIDI Setup</button>
-      </div>
-    </section>
     <nav class="command-menu" aria-labelledby="commandTitle">
       <h2 class="command-title" id="commandTitle">Go Page Menu</h2>
       <div class="command-body">
         <urakata-account style="align-self:end"></urakata-account>
         <button type="button" class="key" id="btnLegend" aria-pressed="false">Set Legend</button>
         <button type="button" class="key" id="btnShows">Shows</button>
-        <button type="button" class="key" id="btnSetup">Setup</button>
-        <button type="button" class="key" id="btnWorkspaces" aria-expanded="true" aria-controls="workspacePicker">Workspaces</button>
+        <button type="button" class="key" id="btnSetup">MIDI Setup</button>
+        <button type="button" class="key on" id="workspaceGo" aria-pressed="true" aria-controls="goWorkspace">Go Page</button>
+        <button type="button" class="key" id="workspaceStudio" aria-pressed="false" aria-controls="studioWorkspace">Playback Studio</button>
         <button type="button" class="key" id="btnPrevPage" disabled>Previous Page</button>
         <button type="button" class="key" id="btnNextPage">Next Page</button>
         <div class="command-status">
@@ -981,16 +951,8 @@
     }
     render();
   }
-  $("btnWorkspaces").addEventListener("click", () => {
-    const picker = $("workspacePicker");
-    picker.hidden = !picker.hidden;
-    $("workspaceLayout").classList.toggle("has-picker", !picker.hidden);
-    $("btnWorkspaces").setAttribute("aria-expanded", String(!picker.hidden));
-  });
   $("workspaceGo").addEventListener("click", () => switchWorkspace(false));
   $("workspaceStudio").addEventListener("click", () => switchWorkspace(true));
-  $("workspaceShows").addEventListener("click", openShows);
-  $("workspaceSetup").addEventListener("click", () => $("btnSetup").click());
   $("btnShows").addEventListener("click", openShows);
   $("btnPrevPage").addEventListener("click", () => goPage(current - 1));
   $("btnNextPage").addEventListener("click", () => goPage((current || 0) + 1));
