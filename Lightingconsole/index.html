@@ -1335,7 +1335,7 @@ import {readApcPhysicalFader, readApcTrackKey} from "./protocol.mjs?v=apc-flash-
     strip.classList.toggle("selected", flashed);
     label.classList.toggle("on", flashed);
     label.setAttribute("aria-pressed", String(flashed));
-    level.value = flashed ? "100% · Flash" : input.value + "%";
+    level.value = input.value + "%" + (flashed ? " · Flash" : "");
   }
   function setDeskFlash(slot, source, pressed) {
     const {held} = deskFaders[slot];
