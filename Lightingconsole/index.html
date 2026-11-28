@@ -302,6 +302,9 @@
     margin: 0; accent-color: #a8c2f5; touch-action: none;
   }
   .desk-fader output { color: #b8d2ff; }
+  .desk-fader .grey-key { touch-action: none; height: 30px; width: 100%; padding: 0 2px; font-size: .75rem; }
+  .desk-fader.selected { border-color: #9fb8e1; background: #31394a; }
+  .desk-fader .grey-key.on { background: linear-gradient(#e1e5ec, #9eafca); color: #172031; }
 </style>
 </head>
 <body>
@@ -585,7 +588,7 @@
 </dialog>
 
 <script type="module">
-import {readApcPhysicalFader} from "./protocol.mjs?v=apc-desk-1";
+import {readApcPhysicalFader, readApcTrackKey} from "./protocol.mjs?v=apc-flash-1";
 (() => {
   "use strict";
   const PAGES = 40;
@@ -1249,6 +1252,7 @@ import {readApcPhysicalFader} from "./protocol.mjs?v=apc-desk-1";
   function renderDesk() {
     const consoleMode = state.mode === "console";
     $("deskFaderBank").hidden = !consoleMode;
+    if (!consoleMode) releaseDeskFlashes();
     desk.parentElement.classList.toggle("with-faders", consoleMode);
     $("workspaceEmpty").hidden = state.layout.length !== 0;
     for (const [id, key] of Object.entries(panes)) {
@@ -1287,10 +1291,31 @@ import {readApcPhysicalFader} from "./protocol.mjs?v=apc-desk-1";
   }
   const deskFaders = [];
   for (let index = 1; index <= 9; index++) {
-    const strip = document.createElement("label");
+    const strip = document.createElement("div");
     strip.className = "desk-fader";
-    const label = document.createElement("span");
+    const label = document.createElement("button");
+    label.type = "button";
+    label.className = "key grey-key";
     label.textContent = "PB " + String(index).padStart(2, "0");
+    label.setAttribute("aria-label", label.textContent + " グレーキー（Flash）");
+    label.setAttribute("aria-pressed", "false");
+    const slot = index - 1;
+    label.addEventListener("pointerdown", event => {
+      if (event.button !== 0) return;
+      label.setPointerCapture(event.pointerId);
+      setDeskFlash(slot, "pointer:" + event.pointerId, true);
+    });
+    for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+      label.addEventListener(type, event => setDeskFlash(slot, "pointer:" + event.pointerId, false));
+    }
+    for (const [type, pressed] of [["keydown", true], ["keyup", false]]) {
+      label.addEventListener(type, event => {
+        if (event.key !== " " && event.key !== "Enter") return;
+        event.preventDefault();
+        setDeskFlash(slot, "keyboard", pressed);
+      });
+    }
+    label.addEventListener("blur", () => setDeskFlash(slot, "keyboard", false));
     const input = document.createElement("input");
     input.type = "range";
     input.min = 0;
@@ -1299,17 +1324,40 @@ import {readApcPhysicalFader} from "./protocol.mjs?v=apc-desk-1";
     input.setAttribute("aria-label", label.textContent + " プレビューレベル");
     const level = document.createElement("output");
     level.value = "0%";
-    input.addEventListener("input", () => { level.value = input.value + "%"; });
+    input.addEventListener("input", () => renderDeskFader(slot));
     strip.append(label, input, level);
-    deskFaders.push({input, level});
+    deskFaders.push({strip, label, input, level, held: new Set()});
     $("deskFaderStrips").append(strip);
   }
-  function resetDeskFaders() {
-    for (const {input, level} of deskFaders) {
-      input.value = 0;
-      level.value = "0%";
-    }
+  function renderDeskFader(slot) {
+    const {strip, label, input, level, held} = deskFaders[slot];
+    const flashed = held.size > 0;
+    strip.classList.toggle("selected", flashed);
+    label.classList.toggle("on", flashed);
+    label.setAttribute("aria-pressed", String(flashed));
+    level.value = flashed ? "100% · Flash" : input.value + "%";
   }
+  function setDeskFlash(slot, source, pressed) {
+    const {held} = deskFaders[slot];
+    if (pressed) held.add(source);
+    else held.delete(source);
+    renderDeskFader(slot);
+  }
+  function releaseDeskFlashes(source) {
+    deskFaders.forEach(({held}, slot) => {
+      if (source) held.delete(source);
+      else held.clear();
+      renderDeskFader(slot);
+    });
+  }
+  function resetDeskFaders() {
+    for (const {input} of deskFaders) input.value = 0;
+    releaseDeskFlashes();
+  }
+  window.addEventListener("blur", () => releaseDeskFlashes());
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) releaseDeskFlashes();
+  });
 
   const deskApcInput = $("deskApcInput");
   let deskApcPort = null;
@@ -1318,12 +1366,17 @@ import {readApcPhysicalFader} from "./protocol.mjs?v=apc-desk-1";
   try { deskApcId = localStorage.getItem(deskApcKey) || ""; } catch {}
   function applyDeskApc({data}) {
     if (!ready || state.mode !== "console" || $("deskFaderBank").hidden) return;
+    const track = readApcTrackKey(data);
+    if (track) {
+      setDeskFlash(track.slot, "midi", track.pressed);
+      return;
+    }
     const fader = readApcPhysicalFader(data);
     if (!fader) return;
-    const {input, level} = deskFaders[fader.slot];
+    const {input} = deskFaders[fader.slot];
     const percentage = Math.round(fader.level * 100 / 127);
     input.value = percentage;
-    level.value = percentage + "%";
+    renderDeskFader(fader.slot);
     $("deskApcStatus").textContent = "APC · " + String(fader.slot + 1).padStart(2, "0") + " · " + percentage + "%";
   }
   function refreshDeskMidi() {
@@ -1337,6 +1390,7 @@ import {readApcPhysicalFader} from "./protocol.mjs?v=apc-desk-1";
     const next = selected ?? null;
     if (deskApcPort !== next) {
       deskApcPort?.removeEventListener("midimessage", applyDeskApc);
+      releaseDeskFlashes("midi");
       deskApcPort = next;
       deskApcPort?.addEventListener("midimessage", applyDeskApc);
     }

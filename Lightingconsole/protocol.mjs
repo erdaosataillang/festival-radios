@@ -36,3 +36,12 @@ export function readApcFader(bytes, bank = 0) {
   const slot = bank + fader.slot;
   return slot < 15 ? {slot, level: fader.level} : null;
 }
+
+// APC Track buttons are notes 100–107 on channel 1, with eight physical keys.
+export function readApcTrackKey(bytes) {
+  if (bytes.length !== 3) return null;
+  const [status, note, velocity] = bytes;
+  if ((status !== 0x90 && status !== 0x80) || !Number.isInteger(note) || note < 0x64 || note > 0x6b ||
+      !Number.isInteger(velocity) || velocity < 0 || velocity > 127) return null;
+  return {slot: note - 0x64, pressed: status === 0x90 && velocity > 0};
+}
