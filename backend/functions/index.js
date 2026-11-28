@@ -90,7 +90,15 @@ exports.lightingShowApi = onRequest({
       (revision !== null && (!Number.isInteger(revision) || revision < 1))) {
    fail(400, 'ショーファイルの形式を確認してください。');
   }
-  const data = JSON.stringify({name: show.name.trim(), mode: show.mode, legends: show.legends, patch: show.patch});
+  const paneIds = new Set(['goWorkspace', 'studioWorkspace', 'patchWindow', 'monitorWindow']);
+  const layout = show.layout;
+  if (layout !== undefined && (!Array.isArray(layout) || layout.length > paneIds.size ||
+      layout.some(pane => !pane || !paneIds.has(pane.id) || typeof pane.wide !== 'boolean') ||
+      new Set(layout.map(pane => pane.id)).size !== layout.length)) {
+   fail(400, 'ワークスペースの配置を確認してください。');
+  }
+  const data = JSON.stringify({name: show.name.trim(), mode: show.mode, legends: show.legends, patch: show.patch,
+    layout: layout?.map(({id, wide}) => ({id, wide}))});
   if (Buffer.byteLength(data) > 900000) fail(413, 'ショーの容量が上限を超えています。画像ラベルを減らしてください。');
   const nextRevision = await getFirestore().runTransaction(async transaction => {
    const snapshot = await transaction.get(ref);
