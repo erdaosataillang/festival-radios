@@ -262,6 +262,7 @@
   .patch-table th, .patch-table td { padding: 5px; text-align: left; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
   .patch-table .key { margin: 2px; padding-inline: 8px; }
   #patchStatus { min-height: 1.3em; color: var(--accent); }
+  .command-keys { display: flex; flex-direction: column; gap: 4px; }
 </style>
 </head>
 <body>
@@ -283,15 +284,28 @@
       <h2 class="command-title" id="commandTitle">Go Page Menu</h2>
       <div class="command-body">
         <urakata-account style="align-self:end"></urakata-account>
-        <button type="button" class="key" id="btnPatch" aria-haspopup="dialog">Patch</button>
-        <button type="button" class="key" id="btnLegend" aria-pressed="false">Set Legend</button>
-        <button type="button" class="key" id="btnShows">Shows</button>
-        <button type="button" class="key" id="btnSetup">MIDI Setup</button>
-        <button type="button" class="key" id="btnMonitor" aria-haspopup="dialog">MIDI Monitor</button>
-        <button type="button" class="key on" id="workspaceGo" aria-pressed="true" aria-controls="goWorkspace">Go Page</button>
-        <button type="button" class="key" id="workspaceStudio" aria-pressed="false" aria-controls="studioWorkspace">照明卓</button>
-        <button type="button" class="key" id="btnPrevPage" disabled>Previous Page</button>
-        <button type="button" class="key" id="btnNextPage">Next Page</button>
+        <div class="command-keys" id="mainMenu">
+          <button type="button" class="key" disabled>Edit Times</button>
+          <button type="button" class="key" disabled>PlayBack Options</button>
+          <button type="button" class="key" id="btnLegend" aria-pressed="false">Set Legend</button>
+          <button type="button" class="key" id="btnShapes">Shapes And Effects</button>
+          <button type="button" class="key" id="btnWorkspaceMenu" aria-controls="workspaceMenu">Open WorkSpace Window</button>
+          <button type="button" class="key" id="btnOtherMenu" aria-controls="otherMenu">Open Other Menu</button>
+          <button type="button" class="key" id="btnSetup">Settings</button>
+        </div>
+        <div class="command-keys" id="workspaceMenu" hidden>
+          <button type="button" class="key on" id="workspaceGo" aria-pressed="true" aria-controls="goWorkspace">Go Page</button>
+          <button type="button" class="key" id="workspaceStudio" aria-pressed="false" aria-controls="studioWorkspace">照明卓</button>
+          <button type="button" class="key" id="btnPatch" aria-haspopup="dialog">Patch</button>
+          <button type="button" class="key" data-menu-back>Back</button>
+        </div>
+        <div class="command-keys" id="otherMenu" hidden>
+          <button type="button" class="key" id="btnShows">Shows</button>
+          <button type="button" class="key" id="btnMonitor" aria-haspopup="dialog">MIDI Monitor</button>
+          <button type="button" class="key" id="btnPrevPage" disabled>Previous Page</button>
+          <button type="button" class="key" id="btnNextPage">Next Page</button>
+          <button type="button" class="key" data-menu-back>Back</button>
+        </div>
         <div class="command-status">
           <div class="status-page"><span>PB PAGE</span><strong id="curNum">--</strong><img id="curPic" alt=""></div>
           <span id="curLeg"></span>
@@ -424,7 +438,7 @@
 <!-- Setup -->
 <div class="scrim" id="setupScrim">
   <div class="dwin" style="width:min(560px,94vw)">
-    <div class="wtitle"><span>Setup</span><button class="key xbtn" id="setupX">✕</button></div>
+    <div class="wtitle"><span>Settings</span><button class="key xbtn" id="setupX">✕</button></div>
     <div class="dbody" style="flex-direction:column;overflow:auto">
       <div><div class="lbl">MIDI OUTPUT</div><select id="outSel"></select></div>
       <div>
@@ -1098,6 +1112,7 @@
   function switchWorkspace(showStudio) {
     studioVisible = showStudio;
     $("btnPatch").disabled = !showStudio;
+    if (!showStudio) shapesRequested = false;
     if (showStudio) {
       legendMode = false;
       const frame = $("studioFrame");
@@ -1118,8 +1133,44 @@
     switchWorkspace(mode === "console");
     save();
   }
-  $("workspaceGo").addEventListener("click", () => changeShowMode("gopage"));
-  $("workspaceStudio").addEventListener("click", () => changeShowMode("console"));
+  let menuTrigger = null;
+  function openCommandMenu(menuId, trigger) {
+    $("mainMenu").hidden = menuId !== "mainMenu";
+    $("workspaceMenu").hidden = menuId !== "workspaceMenu";
+    $("otherMenu").hidden = menuId !== "otherMenu";
+    if (trigger) menuTrigger = trigger;
+    if (menuId === "mainMenu") menuTrigger?.focus();
+    else $(menuId).querySelector("button:not(:disabled)")?.focus();
+  }
+  $("btnWorkspaceMenu").addEventListener("click", event => openCommandMenu("workspaceMenu", event.currentTarget));
+  $("btnOtherMenu").addEventListener("click", event => openCommandMenu("otherMenu", event.currentTarget));
+  document.querySelectorAll("[data-menu-back]").forEach(button => {
+    button.addEventListener("click", () => openCommandMenu("mainMenu"));
+  });
+  function selectModeFromMenu(mode) {
+    changeShowMode(mode);
+    openCommandMenu("mainMenu");
+  }
+  $("workspaceGo").addEventListener("click", () => selectModeFromMenu("gopage"));
+  $("workspaceStudio").addEventListener("click", () => selectModeFromMenu("console"));
+
+  let shapesRequested = false;
+  const studioFrame = $("studioFrame");
+  function openStudioShapes() {
+    if (!studioVisible) return;
+    const shapesButton = studioFrame.contentDocument?.querySelector('#operationDesk:not([hidden]) [data-workspace="program"]');
+    if (shapesRequested && shapesButton) {
+      shapesRequested = false;
+      shapesButton.click();
+    }
+  }
+  studioFrame.addEventListener("load", openStudioShapes);
+  $("btnShapes").addEventListener("click", () => {
+    if (!ready) return;
+    shapesRequested = true;
+    changeShowMode("console");
+    openStudioShapes();
+  });
   $("btnShows").addEventListener("click", openShows);
   $("btnPrevPage").addEventListener("click", () => goPage(current - 1));
   $("btnNextPage").addEventListener("click", () => goPage((current || 0) + 1));
