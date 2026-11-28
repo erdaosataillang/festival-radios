@@ -253,6 +253,15 @@
   }
   .monitor-strip:not(.has-level) .monitor-thumb { visibility: hidden; }
   #monitorPage { color: var(--accent); }
+  #patchWindow { width: min(850px, 96vw); max-height: 90dvh; padding: 0; overflow: auto; color: var(--text); background: var(--win); border: 1px solid var(--border); }
+  #patchForm { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+  #patchForm label { display: grid; gap: 4px; font-size: .875rem; }
+  #patchForm input { width: 6ch; padding: 6px; }
+  #patchName { width: 16ch !important; }
+  .patch-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  .patch-table th, .patch-table td { padding: 5px; text-align: left; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+  .patch-table .key { margin: 2px; padding-inline: 8px; }
+  #patchStatus { min-height: 1.3em; color: var(--accent); }
 </style>
 </head>
 <body>
@@ -274,6 +283,7 @@
       <h2 class="command-title" id="commandTitle">Go Page Menu</h2>
       <div class="command-body">
         <urakata-account style="align-self:end"></urakata-account>
+        <button type="button" class="key" id="btnPatch" aria-haspopup="dialog">Patch</button>
         <button type="button" class="key" id="btnLegend" aria-pressed="false">Set Legend</button>
         <button type="button" class="key" id="btnShows">Shows</button>
         <button type="button" class="key" id="btnSetup">MIDI Setup</button>
@@ -443,6 +453,26 @@
   </div>
 </dialog>
 
+<dialog id="patchWindow" aria-labelledby="patchTitle">
+  <div class="wtitle"><span id="patchTitle">Patch</span><button type="button" class="key xbtn" id="patchClose" aria-label="閉じる">✕</button></div>
+  <div class="monitor-body">
+    <div id="patchShow"></div>
+    <form id="patchForm">
+      <label>灯体名 <input id="patchName" maxlength="48" required></label>
+      <label>タイプ <select id="patchType"><option value="dimmer">Dimmer (1ch)</option><option value="rgb">RGB (3ch)</option><option value="rgbw">RGBW (4ch)</option><option value="custom">カスタム</option></select></label>
+      <label id="patchChannelsLabel" hidden>チャンネル数 <input id="patchChannels" type="number" min="1" max="512" value="1" required disabled></label>
+      <label>Universe <input id="patchUniverse" type="number" min="1" max="32768" value="1" required></label>
+      <label>DMX開始 <input id="patchAddress" type="number" min="1" max="512" value="1" required></label>
+      <button type="submit" class="key" id="patchSubmit">パッチ</button>
+      <button type="button" class="key" id="patchCancel" hidden>編集をキャンセル</button>
+    </form>
+    <div id="patchStatus" role="status"></div>
+    <div style="overflow:auto">
+      <table class="patch-table"><thead><tr><th scope="col">灯体</th><th scope="col">タイプ</th><th scope="col">Universe</th><th scope="col">DMX</th><th scope="col">操作</th></tr></thead><tbody id="patchRows"></tbody></table>
+    </div>
+  </div>
+</dialog>
+
 <script>
 (() => {
   "use strict";
@@ -556,7 +586,7 @@
     if (!ready) return saveChain;
     meta.channel = state.channel; meta.outputId = state.outputId; meta.pen = state.pen;
     const id = meta.current;
-    const showData = { legends: state.legends.map(l => Object.assign({}, l)) };
+    const showData = { legends: state.legends.map(l => Object.assign({}, l)), patch: state.patch.map(fixture => ({...fixture})) };
     const metaCopy = JSON.parse(JSON.stringify(meta));
     saveChain = saveChain.then(() => kvSet("show:" + id, showData)).then(() => kvSet("meta", metaCopy));
     return saveChain;
@@ -584,7 +614,7 @@
     meta = m;
     const sh = await kvGet("show:" + meta.current);
     const ch = parseInt(meta.channel, 10);
-    state = { legends: normalizeLegends(sh && sh.legends), channel: ch >= 1 && ch <= 16 ? ch : 1,
+    state = { legends: normalizeLegends(sh && sh.legends), patch: normalizePatch(sh?.patch), channel: ch >= 1 && ch <= 16 ? ch : 1,
               outputId: typeof meta.outputId === "string" ? meta.outputId : "all", pen: normalizePen(meta.pen) };
     ready = true;
     render(); refreshMidiUI();
@@ -986,14 +1016,14 @@
     try {
       const d = JSON.parse(backupText.value);
       if (!d || !Array.isArray(d.legends)) throw new Error("bad");
-      state.legends = normalizeLegends(d.legends); save(); render(); backupMsg.textContent = "LOADED INTO " + meta.names[meta.current];
+      state.legends = normalizeLegends(d.legends); if (Array.isArray(d.patch)) state.patch = normalizePatch(d.patch); save(); render(); backupMsg.textContent = "LOADED INTO " + meta.names[meta.current];
     }
     catch (e) { backupMsg.textContent = "INVALID DATA"; }
   });
 
   // ---------- Shows ----------
-  function showJSON(name, legends) {
-    return JSON.stringify({ app: "1000T GO PAGE", format: 3, name: name || meta.names[meta.current], legends: legends || state.legends });
+  function showJSON(name, legends, patch) {
+    return JSON.stringify({ app: "1000T GO PAGE", format: 3, name: name || meta.names[meta.current], legends: legends || state.legends, patch: patch || state.patch });
   }
   const showsScrim = $("showsScrim"), showRows = $("showRows"), showNameInput = $("showNameInput"), showsMsg = $("showsMsg");
   let selShow = null;
@@ -1023,6 +1053,7 @@
     meta.current = id;
     const sh = await kvGet("show:" + id);
     state.legends = normalizeLegends(sh && sh.legends);
+    state.patch = normalizePatch(sh?.patch);
     await save();
     render();
   }
@@ -1032,11 +1063,11 @@
     let n = 2; while (names.has(base + " " + n)) n++;
     return base + " " + n;
   }
-  async function addShow(name, legends) {
+  async function addShow(name, legends, patch) {
     const id = newId();
     meta.order.push(id);
     meta.names[id] = uniqueName(name);
-    await kvSet("show:" + id, { legends: normalizeLegends(legends) });
+    await kvSet("show:" + id, { legends: normalizeLegends(legends), patch: normalizePatch(patch) });
     await save();
     selShow = id; showNameInput.value = meta.names[id];
     drawShowRows();
@@ -1095,8 +1126,8 @@
   $("skCopy").addEventListener("click", async () => {
     if (!selShow) return;
     if (selShow === meta.current) await save();
-    const sh = selShow === meta.current ? { legends: state.legends } : await kvGet("show:" + selShow);
-    await addShow(meta.names[selShow] + " copy", sh && sh.legends);
+    const sh = selShow === meta.current ? { legends: state.legends, patch: state.patch } : await kvGet("show:" + selShow);
+    await addShow(meta.names[selShow] + " copy", sh?.legends, sh?.patch);
     showsMsg.textContent = "COPIED";
   });
   $("skExport").addEventListener("click", async () => {
@@ -1104,7 +1135,7 @@
     if (selShow === meta.current) await save();
     const sh = await kvGet("show:" + selShow);
     const name = meta.names[selShow];
-    const blob = new Blob([showJSON(name, normalizeLegends(sh && sh.legends))], { type: "application/json" });
+    const blob = new Blob([showJSON(name, normalizeLegends(sh?.legends), normalizePatch(sh?.patch))], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = name.replace(/[\\/:*?"<>|]+/g, "_") + "_1000tGoPage.json";
@@ -1122,7 +1153,7 @@
         const d = JSON.parse(rd.result);
         if (!d || !Array.isArray(d.legends)) throw new Error("bad");
         const name = (typeof d.name === "string" && d.name) || f.name.replace(/(_1000tGoPage)?\.json$/i, "");
-        await addShow(name, d.legends);
+        await addShow(name, d.legends, d.patch);
         showsMsg.textContent = "IMPORTED — press Load to use it";
       } catch (x) { showsMsg.textContent = "INVALID FILE"; }
     };
@@ -1148,6 +1179,7 @@
           meta.current = meta.order[0];
           const sh = await kvGet("show:" + meta.current);
           state.legends = normalizeLegends(sh && sh.legends);
+          state.patch = normalizePatch(sh?.patch);
         }
         await save();
         selShow = meta.current; showNameInput.value = meta.names[selShow];
@@ -1157,6 +1189,119 @@
     });
     ["pointerup", "pointerleave", "pointercancel"].forEach(t => btn.addEventListener(t, cancel));
   })();
+
+  // ---------- Fixture patch ----------
+  const patchTypes = { dimmer: {name: "Dimmer", channels: 1}, rgb: {name: "RGB", channels: 3}, rgbw: {name: "RGBW", channels: 4}, custom: {name: "カスタム"} };
+  const patchWindow = $("patchWindow");
+  let editingFixture = null;
+
+  function patchError(fixture, fixtures) {
+    const {name, type, universe, address, channels} = fixture;
+    if (typeof name !== "string" || !name.trim() || !Object.hasOwn(patchTypes, type)) return "灯体名とタイプを指定してください。";
+    const within = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
+    if (!within(universe, 1, 32768) || !within(address, 1, 512) || !within(channels, 1, 512)) return "UniverseとDMXアドレスを確認してください。";
+    if (patchTypes[type].channels && patchTypes[type].channels !== channels) return "タイプのチャンネル数が正しくありません。";
+    const end = address + channels - 1;
+    if (end > 512) return "DMX範囲が512を超えています。";
+    const conflict = fixtures.find(other => other.id !== fixture.id && other.universe === universe &&
+      other.address <= end && other.address + other.channels - 1 >= address);
+    return conflict ? "「" + conflict.name + "」とDMXアドレスが重複しています。" : "";
+  }
+  function normalizePatch(value) {
+    const fixtures = [];
+    if (!Array.isArray(value)) return fixtures;
+    for (const entry of value) {
+      if (!entry || typeof entry !== "object") continue;
+      const {name, type, universe, address, channels} = entry;
+      const fixture = {id: newId(), name, type, universe, address, channels};
+      if (!patchError(fixture, fixtures)) fixtures.push(fixture);
+    }
+    return fixtures;
+  }
+  function updatePatchType() {
+    const custom = $("patchType").value === "custom";
+    $("patchChannelsLabel").hidden = !custom;
+    $("patchChannels").disabled = !custom;
+  }
+  function resetPatchForm() {
+    editingFixture = null;
+    $("patchName").value = "";
+    $("patchSubmit").textContent = "パッチ";
+    $("patchCancel").hidden = true;
+    updatePatchType();
+  }
+  function renderPatch() {
+    const rows = $("patchRows");
+    rows.replaceChildren();
+    $("patchShow").textContent = meta.names[meta.current] + " · " + state.patch.length + " 台";
+    for (const fixture of [...state.patch].sort((a, b) => a.universe - b.universe || a.address - b.address)) {
+      const row = rows.insertRow();
+      const end = fixture.address + fixture.channels - 1;
+      for (const value of [fixture.name, patchTypes[fixture.type].name + " (" + fixture.channels + "ch)", fixture.universe, end === fixture.address ? end : fixture.address + "–" + end]) {
+        row.insertCell().textContent = value;
+      }
+      const actions = row.insertCell();
+      for (const [label, action] of [["編集", () => editFixture(fixture)], ["削除", () => {
+        if (!window.confirm("「" + fixture.name + "」のパッチを削除しますか？")) return;
+        state.patch = state.patch.filter(item => item.id !== fixture.id);
+        if (editingFixture === fixture.id) resetPatchForm();
+        save(); renderPatch();
+        $("patchStatus").textContent = "削除しました。";
+      }]]) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "key";
+        button.textContent = label;
+        button.addEventListener("click", action);
+        actions.append(button);
+      }
+    }
+  }
+  function editFixture(fixture) {
+    editingFixture = fixture.id;
+    $("patchName").value = fixture.name;
+    $("patchType").value = fixture.type;
+    $("patchChannels").value = fixture.channels;
+    $("patchUniverse").value = fixture.universe;
+    $("patchAddress").value = fixture.address;
+    $("patchSubmit").textContent = "変更を保存";
+    $("patchCancel").hidden = false;
+    $("patchStatus").textContent = "";
+    updatePatchType();
+    $("patchName").focus();
+  }
+  $("btnPatch").addEventListener("click", () => {
+    if (!ready) return;
+    resetPatchForm();
+    renderPatch();
+    $("patchStatus").textContent = state.patch.length ? "" : "パッチ済みの灯体はありません。";
+    patchWindow.showModal();
+  });
+  $("patchClose").addEventListener("click", () => patchWindow.close());
+  $("patchType").addEventListener("change", updatePatchType);
+  $("patchCancel").addEventListener("click", () => {
+    resetPatchForm();
+    $("patchStatus").textContent = "";
+  });
+  $("patchForm").addEventListener("submit", event => {
+    event.preventDefault();
+    const type = $("patchType").value;
+    const fixture = {
+      id: editingFixture ?? newId(), name: $("patchName").value.trim(), type,
+      universe: $("patchUniverse").valueAsNumber, address: $("patchAddress").valueAsNumber,
+      channels: patchTypes[type].channels ?? $("patchChannels").valueAsNumber,
+    };
+    const error = patchError(fixture, state.patch);
+    if (error) { $("patchStatus").textContent = error; return; }
+    const updated = editingFixture !== null;
+    state.patch = [...state.patch.filter(item => item.id !== fixture.id), fixture];
+    save();
+    resetPatchForm();
+    renderPatch();
+    $("patchStatus").textContent = updated ? "変更を保存しました。" : "パッチしました。";
+    if (!updated && fixture.address + fixture.channels <= 512) $("patchAddress").value = fixture.address + fixture.channels;
+    $("patchName").focus();
+  });
 
   // ---------- viewport ----------
   function fitHeight() {
