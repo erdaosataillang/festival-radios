@@ -90,15 +90,20 @@ exports.lightingShowApi = onRequest({
       (revision !== null && (!Number.isInteger(revision) || revision < 1))) {
    fail(400, 'ショーファイルの形式を確認してください。');
   }
-  const paneIds = new Set(['goWorkspace', 'studioWorkspace', 'patchWindow', 'monitorWindow']);
-  const layout = show.layout;
-  if (layout !== undefined && (!Array.isArray(layout) || layout.length > paneIds.size ||
-      layout.some(pane => !pane || !paneIds.has(pane.id) || typeof pane.wide !== 'boolean') ||
-      new Set(layout.map(pane => pane.id)).size !== layout.length)) {
-   fail(400, 'ワークスペースの配置を確認してください。');
+  const paneIds = new Set(['fixtureWindow', 'goWorkspace', 'studioWorkspace', 'patchWindow', 'monitorWindow']);
+  function cleanLayout(layout) {
+   if (!Array.isArray(layout) || layout.length > paneIds.size ||
+       layout.some(pane => !pane || !paneIds.has(pane.id) || typeof pane.wide !== 'boolean' ||
+         (pane.cols !== undefined && (!Number.isInteger(pane.cols) || pane.cols < 3 || pane.cols > 12)) ||
+         (pane.rows !== undefined && (!Number.isInteger(pane.rows) || pane.rows < 2 || pane.rows > 16))) ||
+       new Set(layout.map(pane => pane.id)).size !== layout.length) {
+    fail(400, 'ワークスペースの配置を確認してください。');
+   }
+   return layout.map(({id, wide, cols, rows}) => ({id, wide, cols, rows}));
   }
   const data = JSON.stringify({name: show.name.trim(), mode: show.mode, legends: show.legends, patch: show.patch,
-    layout: layout?.map(({id, wide}) => ({id, wide}))});
+    layout: show.layout === undefined ? undefined : cleanLayout(show.layout),
+    savedLayout: show.savedLayout == null ? show.savedLayout : cleanLayout(show.savedLayout)});
   if (Buffer.byteLength(data) > 900000) fail(413, 'ショーの容量が上限を超えています。画像ラベルを減らしてください。');
   const nextRevision = await getFirestore().runTransaction(async transaction => {
    const snapshot = await transaction.get(ref);
