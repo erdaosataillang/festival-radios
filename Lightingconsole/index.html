@@ -361,7 +361,7 @@
     </section>
     </main>
     <section class="window fader-bank" id="deskFaderBank" aria-labelledby="deskFaderTitle" hidden>
-      <div class="wtitle"><span id="deskFaderTitle">Playback Faders</span><small>プレビュー</small></div>
+      <div class="wtitle"><span id="deskFaderTitle">Playback Faders</span><small id="deskApcStatus">プレビュー</small></div>
       <div id="deskFaderStrips"></div>
     </section>
     <nav class="command-menu" aria-labelledby="commandTitle">
@@ -529,6 +529,11 @@
     <div class="wtitle"><span>Settings</span><button class="key xbtn" id="setupX">✕</button></div>
     <div class="dbody" style="flex-direction:column;overflow:auto">
       <div><div class="lbl">MIDI OUTPUT</div><select id="outSel"></select></div>
+      <div class="monitor-controls">
+        <label>APC mini mk2 入力 <select id="deskApcInput" disabled><option value="">選択なし</option></select></label>
+        <button type="button" class="key" id="deskMidiConnect">MIDI機器を検出</button>
+      </div>
+      <div id="deskMidiStatus" role="status"></div>
       <div>
         <div class="lbl">MIDI CHANNEL</div>
         <div style="display:flex;align-items:center;gap:10px">
@@ -579,7 +584,8 @@
   </div>
 </dialog>
 
-<script>
+<script type="module">
+import {readApcPhysicalFader} from "./protocol.mjs?v=apc-desk-1";
 (() => {
   "use strict";
   const PAGES = 40;
@@ -813,6 +819,7 @@
   $("monitorClear").addEventListener("click", resetMonitor);
 
   function refreshMidiUI() {
+    refreshDeskMidi();
     refreshMonitor();
     const dot = $("midiDot"), name = $("midiName");
     $("midiCh").textContent = "CH " + state.channel;
@@ -832,9 +839,22 @@
     if (!found) { const op = document.createElement("option"); op.value = state.outputId; op.textContent = "(Not connected)"; sel.appendChild(op); }
     sel.value = state.outputId;
   }
-  if (navigator.requestMIDIAccess) {
-    navigator.requestMIDIAccess({ sysex: false }).then(a => { midi = a; midi.onstatechange = refreshMidiUI; refreshMidiUI(); },
-                                                      () => { midi = null; refreshMidiUI(); });
+  let midiRequest = null;
+  function requestMidi() {
+    if (!navigator.requestMIDIAccess) {
+      refreshMidiUI();
+      return;
+    }
+    if (midi) { refreshMidiUI(); return; }
+    if (!midiRequest) {
+      midiRequest = navigator.requestMIDIAccess({sysex: false}).then(access => {
+        midi = access;
+        midi.onstatechange = refreshMidiUI;
+      }).catch(() => {}).finally(() => {
+        midiRequest = null;
+        refreshMidiUI();
+      });
+    }
   }
   // MINI 1000T: switch PB page = $Bn + (page-1) + 00
   function goPage(p) { current = p; send([0xB0 | (state.channel - 1), p - 1, 0x00]); render(); }
@@ -1290,6 +1310,48 @@
       level.value = "0%";
     }
   }
+
+  const deskApcInput = $("deskApcInput");
+  let deskApcPort = null;
+  const deskApcKey = "1000t-apc-input";
+  let deskApcId = "";
+  try { deskApcId = localStorage.getItem(deskApcKey) || ""; } catch {}
+  function applyDeskApc({data}) {
+    if (!ready || state.mode !== "console" || $("deskFaderBank").hidden) return;
+    const fader = readApcPhysicalFader(data);
+    if (!fader) return;
+    const {input, level} = deskFaders[fader.slot];
+    const percentage = Math.round(fader.level * 100 / 127);
+    input.value = percentage;
+    level.value = percentage + "%";
+    $("deskApcStatus").textContent = "APC · " + String(fader.slot + 1).padStart(2, "0") + " · " + percentage + "%";
+  }
+  function refreshDeskMidi() {
+    const ports = Array.from(midi?.inputs?.values() ?? []).filter(port => port.state === "connected");
+    deskApcInput.replaceChildren(new Option("選択なし", ""));
+    for (const port of ports) deskApcInput.add(new Option(port.name || port.id, port.id));
+    const selected = ports.find(port => port.id === deskApcId);
+    if (deskApcId && !selected) deskApcInput.add(new Option("未接続の入力", deskApcId));
+    deskApcInput.value = deskApcId;
+    deskApcInput.disabled = !midi;
+    const next = selected ?? null;
+    if (deskApcPort !== next) {
+      deskApcPort?.removeEventListener("midimessage", applyDeskApc);
+      deskApcPort = next;
+      deskApcPort?.addEventListener("midimessage", applyDeskApc);
+    }
+    $("deskApcStatus").textContent = selected ? "APC入力待機中" : "プレビュー";
+    $("deskMidiStatus").textContent = selected ? "入力待機中 · " + (selected.name || selected.id) :
+      !navigator.requestMIDIAccess ? "このブラウザではWeb MIDIを利用できません。" :
+      !midi ? "MIDI機器を検出してアクセスを許可してください。" :
+      ports.length ? "APCの信号が届く入力ポートを選択してください。" : "接続中のMIDI入力がありません。";
+  }
+  deskApcInput.addEventListener("change", () => {
+    deskApcId = deskApcInput.value;
+    try { localStorage.setItem(deskApcKey, deskApcId); } catch {}
+    refreshDeskMidi();
+  });
+  $("deskMidiConnect").addEventListener("click", requestMidi);
 
   const paneSettings = $("paneSettings");
   let settingsPaneId = null;
@@ -1769,6 +1831,7 @@
   render();
   refreshMidiUI();
   init();
+  requestMidi();
 })();
 </script>
 </body>

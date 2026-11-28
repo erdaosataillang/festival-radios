@@ -20,10 +20,19 @@ export function shapeValue(frames, phase) {
 }
 
 
-// APC mini mk2 USB Port 0, MIDI channel 1. The ninth fader is the master.
-export function readApcFader([status, control, level], bank = 0) {
-  if (status !== 0xb0 || !Number.isInteger(control) || control < 0x30 || control > 0x37 ||
-      !Number.isInteger(level) || level < 0 || level > 127 || (bank !== 0 && bank !== 8)) return null;
-  const slot = bank + control - 0x30;
-  return slot < 15 ? {slot, level} : null;
+// APC mini mk2 USB Port 0, MIDI channel 1. Physical faders use CC 48–56.
+export function readApcPhysicalFader(bytes) {
+  if (bytes.length !== 3) return null;
+  const [status, control, level] = bytes;
+  if (status !== 0xb0 || !Number.isInteger(control) || control < 0x30 || control > 0x38 ||
+      !Number.isInteger(level) || level < 0 || level > 127) return null;
+  return {slot: control - 0x30, level};
+}
+
+// CODE playback banks use the eight channel faders and leave the master free.
+export function readApcFader(bytes, bank = 0) {
+  const fader = readApcPhysicalFader(bytes);
+  if (!fader || fader.slot === 8 || (bank !== 0 && bank !== 8)) return null;
+  const slot = bank + fader.slot;
+  return slot < 15 ? {slot, level: fader.level} : null;
 }
