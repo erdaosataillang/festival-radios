@@ -1098,7 +1098,7 @@
   async function loadStudio(frame) {
     frame.dataset.loading = 'true';
     try {
-      const response = await fetch('./studio.html');
+      const response = await fetch('./studio.html?v=apc-faders-1');
       if (!response.ok) throw new Error('Studio unavailable');
       frame.srcdoc = await response.text();
       $("studioLoadError").hidden = true;
@@ -1112,7 +1112,10 @@
   function switchWorkspace(showStudio) {
     studioVisible = showStudio;
     $("btnPatch").disabled = !showStudio;
-    if (!showStudio) shapesRequested = false;
+    if (!showStudio) {
+      shapesRequested = false;
+      $("studioFrame").contentWindow?.dispatchEvent(new Event("lighting-studio-suspend"));
+    }
     if (showStudio) {
       legendMode = false;
       const frame = $("studioFrame");

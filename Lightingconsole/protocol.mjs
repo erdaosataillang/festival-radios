@@ -18,3 +18,12 @@ export function shapeValue(frames, phase) {
   const start = frames[index];
   return start + (frames[(index + 1) % frames.length] - start) * (position - index);
 }
+
+
+// APC mini mk2 USB Port 0, MIDI channel 1. The ninth fader is the master.
+export function readApcFader([status, control, level], bank = 0) {
+  if (status !== 0xb0 || !Number.isInteger(control) || control < 0x30 || control > 0x37 ||
+      !Number.isInteger(level) || level < 0 || level > 127 || (bank !== 0 && bank !== 8)) return null;
+  const slot = bank + control - 0x30;
+  return slot < 15 ? {slot, level} : null;
+}

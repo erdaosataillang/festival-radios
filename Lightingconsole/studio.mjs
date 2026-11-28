@@ -1,4 +1,4 @@
-import { playbackPage, playbackLevel, readPlayback, shapeValue } from './protocol.mjs';
+import { playbackPage, playbackLevel, readPlayback, shapeValue, readApcFader } from './protocol.mjs?v=apc-faders-1';
 
 const element = id => document.getElementById(id);
 const on = (id, event, handler) => element(id).addEventListener(event, handler);
@@ -273,8 +273,26 @@ on('homeJump', 'click', () => showScreen(true));
 on('setupJump', 'click', () => showScreen(false, 'midi'));
 on('deckJump', 'click', () => showScreen(false, 'liveDeck'));
 
+let apcInput;
+function handleApcFader({data}) {
+  if (window.frameElement?.closest('[hidden]') || data.length !== 3) return;
+  const update = readApcFader(data, Number(element('apcBank').value));
+  if (!update) return;
+  const {slot, level} = update;
+  element('apcStatus').value = 'PB ' + String(slot + 1).padStart(2, '0') + ' · ' + percent(level);
+  setLevel(slot, level);
+}
+function attachApcInput() {
+  apcInput?.removeEventListener('midimessage', handleApcFader);
+  apcInput = access?.inputs.get(element('apcIn').value);
+  apcInput?.addEventListener('midimessage', handleApcFader);
+  element('apcStatus').value = apcInput ? 'APC入力待機中' : 'APC入力未選択';
+}
+on('apcIn', 'change', attachApcInput);
+window.addEventListener('lighting-studio-suspend', disarm);
+
 function refreshPorts() {
-  for (const [id, ports] of [['midiIn', access.inputs], ['midiOut', access.outputs]]) {
+  for (const [id, ports] of [['midiIn', access.inputs], ['apcIn', access.inputs], ['midiOut', access.outputs]]) {
     const select = element(id);
     const previous = select.value;
     select.replaceChildren(option('', '選択なし'));
@@ -289,6 +307,7 @@ function refreshPorts() {
   }
   element('arm').disabled = !output();
   attachInput();
+  attachApcInput();
 }
 function attachInput() {
   if (selectedInput) selectedInput.onmidimessage = null;

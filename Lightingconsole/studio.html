@@ -69,6 +69,11 @@
       <div class="window-body">
         <p>CODE本体を Slave Mode に設定し、MIDIチャンネルを合わせてください。</p>
         <div class="controls"><button id="connect">MIDI機器を検出</button><label>入力 <select id="midiIn"><option value="">選択なし</option></select></label><label>出力 <select id="midiOut"><option value="">選択なし</option></select></label><label>チャンネル <select id="channel"></select></label><label class="arm"><input type="checkbox" id="arm" disabled> 送信を有効化</label></div>
+        <div class="controls" aria-label="APC mini mk2">
+          <label>APC mini mk2入力 <select id="apcIn"><option value="">選択なし</option></select></label>
+          <label>フェーダー割当 <select id="apcBank"><option value="0">PB 01–08</option><option value="8">PB 09–15</option></select></label>
+          <output id="apcStatus" role="status">APC入力未選択</output>
+        </div>
         <div class="bar"><h3>MIDIログ</h3><button id="clear">ログを消去</button></div>
         <pre id="log" tabindex="0" aria-label="MIDI送受信ログ"></pre>
       </div>
@@ -105,5 +110,5 @@
     <p id="deskMessage" role="status">MIDI出力 OFF</p>
   </section>
 </main>
-<script type="module" src="studio.mjs"></script>
+<script type="module" src="studio.mjs?v=apc-faders-1"></script>
 </html>
