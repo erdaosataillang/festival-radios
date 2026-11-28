@@ -289,7 +289,7 @@
         <button type="button" class="key" id="btnSetup">MIDI Setup</button>
         <button type="button" class="key" id="btnMonitor" aria-haspopup="dialog">MIDI Monitor</button>
         <button type="button" class="key on" id="workspaceGo" aria-pressed="true" aria-controls="goWorkspace">Go Page</button>
-        <button type="button" class="key" id="workspaceStudio" aria-pressed="false" aria-controls="studioWorkspace">Playback Studio</button>
+        <button type="button" class="key" id="workspaceStudio" aria-pressed="false" aria-controls="studioWorkspace">照明卓</button>
         <button type="button" class="key" id="btnPrevPage" disabled>Previous Page</button>
         <button type="button" class="key" id="btnNextPage">Next Page</button>
         <div class="command-status">
@@ -399,7 +399,13 @@
           <input type="text" id="showNameInput" maxlength="32" autocomplete="off" autocapitalize="off" spellcheck="false">
         </div>
         <div class="rows" id="showRows"></div>
-        <div class="msg" id="showsMsg"></div>
+        <div class="msg" id="showsMsg" role="status"></div>
+        <div><label>クラウドのショー <select id="cloudShows"></select></label></div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px">
+          <button type="button" class="key" id="cloudRefresh">クラウド一覧</button>
+          <button type="button" class="key" id="cloudOpen">クラウドから開く</button>
+          <button type="button" class="key" id="cloudSave">クラウドに保存</button>
+        </div>
       </div>
       <div class="softkeys">
         <button class="key" id="skLoad"><b>A</b>Load</button>
@@ -586,7 +592,7 @@
     if (!ready) return saveChain;
     meta.channel = state.channel; meta.outputId = state.outputId; meta.pen = state.pen;
     const id = meta.current;
-    const showData = { legends: state.legends.map(l => Object.assign({}, l)), patch: state.patch.map(fixture => ({...fixture})) };
+    const showData = { legends: state.legends.map(l => Object.assign({}, l)), patch: state.patch.map(fixture => ({...fixture})), mode: state.mode, cloud: state.cloud };
     const metaCopy = JSON.parse(JSON.stringify(meta));
     saveChain = saveChain.then(() => kvSet("show:" + id, showData)).then(() => kvSet("meta", metaCopy));
     return saveChain;
@@ -614,10 +620,10 @@
     meta = m;
     const sh = await kvGet("show:" + meta.current);
     const ch = parseInt(meta.channel, 10);
-    state = { legends: normalizeLegends(sh && sh.legends), patch: normalizePatch(sh?.patch), channel: ch >= 1 && ch <= 16 ? ch : 1,
+    state = { legends: normalizeLegends(sh && sh.legends), patch: normalizePatch(sh?.patch), mode: showMode(sh?.mode), cloud: sh?.cloud ?? null, channel: ch >= 1 && ch <= 16 ? ch : 1,
               outputId: typeof meta.outputId === "string" ? meta.outputId : "all", pen: normalizePen(meta.pen) };
     ready = true;
-    render(); refreshMidiUI();
+    switchWorkspace(state.mode === "console"); refreshMidiUI();
   }
 
   let current = 0;
@@ -1022,8 +1028,8 @@
   });
 
   // ---------- Shows ----------
-  function showJSON(name, legends, patch) {
-    return JSON.stringify({ app: "1000T GO PAGE", format: 3, name: name || meta.names[meta.current], legends: legends || state.legends, patch: patch || state.patch });
+  function showJSON(name, legends, patch, mode) {
+    return JSON.stringify({ app: "1000T GO PAGE", format: 3, name: name || meta.names[meta.current], legends: legends || state.legends, patch: patch || state.patch, mode: showMode(mode ?? state.mode) });
   }
   const showsScrim = $("showsScrim"), showRows = $("showRows"), showNameInput = $("showNameInput"), showsMsg = $("showsMsg");
   let selShow = null;
@@ -1054,8 +1060,10 @@
     const sh = await kvGet("show:" + id);
     state.legends = normalizeLegends(sh && sh.legends);
     state.patch = normalizePatch(sh?.patch);
+    state.mode = showMode(sh?.mode);
+    state.cloud = sh?.cloud ?? null;
     await save();
-    render();
+    switchWorkspace(state.mode === "console");
   }
   function uniqueName(base) {
     const names = new Set(meta.order.map(id => meta.names[id]));
@@ -1063,11 +1071,11 @@
     let n = 2; while (names.has(base + " " + n)) n++;
     return base + " " + n;
   }
-  async function addShow(name, legends, patch) {
+  async function addShow(name, legends, patch, mode, cloud = null) {
     const id = newId();
     meta.order.push(id);
     meta.names[id] = uniqueName(name);
-    await kvSet("show:" + id, { legends: normalizeLegends(legends), patch: normalizePatch(patch) });
+    await kvSet("show:" + id, { legends: normalizeLegends(legends), patch: normalizePatch(patch), mode: showMode(mode), cloud });
     await save();
     selShow = id; showNameInput.value = meta.names[id];
     drawShowRows();
@@ -1086,8 +1094,10 @@
       delete frame.dataset.loading;
     }
   }
+  function showMode(mode) { return mode === "console" ? "console" : "gopage"; }
   function switchWorkspace(showStudio) {
     studioVisible = showStudio;
+    $("btnPatch").disabled = !showStudio;
     if (showStudio) {
       legendMode = false;
       const frame = $("studioFrame");
@@ -1102,8 +1112,14 @@
     }
     render();
   }
-  $("workspaceGo").addEventListener("click", () => switchWorkspace(false));
-  $("workspaceStudio").addEventListener("click", () => switchWorkspace(true));
+  function changeShowMode(mode) {
+    if (!ready) return;
+    state.mode = mode;
+    switchWorkspace(mode === "console");
+    save();
+  }
+  $("workspaceGo").addEventListener("click", () => changeShowMode("gopage"));
+  $("workspaceStudio").addEventListener("click", () => changeShowMode("console"));
   $("btnShows").addEventListener("click", openShows);
   $("btnPrevPage").addEventListener("click", () => goPage(current - 1));
   $("btnNextPage").addEventListener("click", () => goPage((current || 0) + 1));
@@ -1126,8 +1142,8 @@
   $("skCopy").addEventListener("click", async () => {
     if (!selShow) return;
     if (selShow === meta.current) await save();
-    const sh = selShow === meta.current ? { legends: state.legends, patch: state.patch } : await kvGet("show:" + selShow);
-    await addShow(meta.names[selShow] + " copy", sh?.legends, sh?.patch);
+    const sh = selShow === meta.current ? { legends: state.legends, patch: state.patch, mode: state.mode } : await kvGet("show:" + selShow);
+    await addShow(meta.names[selShow] + " copy", sh?.legends, sh?.patch, sh?.mode);
     showsMsg.textContent = "COPIED";
   });
   $("skExport").addEventListener("click", async () => {
@@ -1135,7 +1151,7 @@
     if (selShow === meta.current) await save();
     const sh = await kvGet("show:" + selShow);
     const name = meta.names[selShow];
-    const blob = new Blob([showJSON(name, normalizeLegends(sh?.legends), normalizePatch(sh?.patch))], { type: "application/json" });
+    const blob = new Blob([showJSON(name, normalizeLegends(sh?.legends), normalizePatch(sh?.patch), sh?.mode)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = name.replace(/[\\/:*?"<>|]+/g, "_") + "_1000tGoPage.json";
@@ -1153,7 +1169,7 @@
         const d = JSON.parse(rd.result);
         if (!d || !Array.isArray(d.legends)) throw new Error("bad");
         const name = (typeof d.name === "string" && d.name) || f.name.replace(/(_1000tGoPage)?\.json$/i, "");
-        await addShow(name, d.legends, d.patch);
+        await addShow(name, d.legends, d.patch, d.mode);
         showsMsg.textContent = "IMPORTED — press Load to use it";
       } catch (x) { showsMsg.textContent = "INVALID FILE"; }
     };
@@ -1180,6 +1196,9 @@
           const sh = await kvGet("show:" + meta.current);
           state.legends = normalizeLegends(sh && sh.legends);
           state.patch = normalizePatch(sh?.patch);
+          state.mode = showMode(sh?.mode);
+          state.cloud = sh?.cloud ?? null;
+          switchWorkspace(state.mode === "console");
         }
         await save();
         selShow = meta.current; showNameInput.value = meta.names[selShow];
@@ -1301,6 +1320,84 @@
     $("patchStatus").textContent = updated ? "変更を保存しました。" : "パッチしました。";
     if (!updated && fixture.address + fixture.channels <= 512) $("patchAddress").value = fixture.address + fixture.channels;
     $("patchName").focus();
+  });
+
+  // ---------- Account-owned cloud shows ----------
+  const cloudList = $("cloudShows");
+  const cloudButtons = ["cloudRefresh", "cloudOpen", "cloudSave"];
+  async function cloudUser() {
+    await import("../assets/portal-account.js?v=lightingconsole-1");
+    const { getAuth } = await import("https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js");
+    const auth = getAuth();
+    await auth.authStateReady();
+    if (!auth.currentUser) throw new Error("裏方アカウントでログインしてください。");
+    return auth.currentUser;
+  }
+  async function cloudRequest(user, path, payload) {
+    const response = await fetch("https://asia-northeast1-urakata-app.cloudfunctions.net/lightingShowApi" + path, {
+      method: payload ? "PUT" : "GET",
+      headers: {Authorization: "Bearer " + await user.getIdToken(), ...(payload ? {"Content-Type": "application/json"} : {})},
+      body: payload ? JSON.stringify(payload) : undefined,
+      cache: "no-store",
+      signal: AbortSignal.timeout(15000),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "クラウドに接続できません。");
+    return result;
+  }
+  async function runCloud(work) {
+    if (!ready || $("cloudSave").disabled) return;
+    cloudButtons.forEach(id => { $(id).disabled = true; });
+    showsMsg.textContent = "通信中…";
+    try {
+      await work(await cloudUser());
+    } catch (error) {
+      showsMsg.textContent = error.message;
+    } finally {
+      cloudButtons.forEach(id => { $(id).disabled = false; });
+    }
+  }
+  async function refreshCloud(user) {
+    const {shows} = await cloudRequest(user, "/shows");
+    cloudList.replaceChildren(new Option("選択してください", ""));
+    for (const show of shows) {
+      cloudList.add(new Option(show.name + " · " + (show.mode === "console" ? "照明卓" : "Go Page"), show.id));
+    }
+    return shows.length;
+  }
+  $("cloudRefresh").addEventListener("click", () => runCloud(async user => {
+    const count = await refreshCloud(user);
+    showsMsg.textContent = count + " 件のショー";
+  }));
+  $("cloudSave").addEventListener("click", () => {
+    const id = meta.current;
+    const previous = state.cloud;
+    const show = JSON.parse(showJSON());
+    void runCloud(async user => {
+      const linked = previous?.owner === user.uid ? previous : null;
+      const cloudId = linked?.id ?? crypto.randomUUID();
+      const result = await cloudRequest(user, "/shows/" + cloudId, {show, revision: linked?.revision ?? null});
+      const link = {id: cloudId, owner: user.uid, revision: result.revision};
+      if (meta.current === id) {
+        state.cloud = link;
+        await save();
+      } else if (meta.order.includes(id)) {
+        await saveChain;
+        const local = await kvGet("show:" + id);
+        if (local) await kvSet("show:" + id, {...local, cloud: link});
+      }
+      showsMsg.textContent = "開いていたショーをクラウドに保存しました。";
+    });
+  });
+  $("cloudOpen").addEventListener("click", () => {
+    const id = cloudList.value;
+    if (!id) { showsMsg.textContent = "クラウドのショーを選んでください。"; return; }
+    void runCloud(async user => {
+      const {show, revision} = await cloudRequest(user, "/shows/" + id);
+      const local = await addShow(show.name, show.legends, show.patch, show.mode, {id, owner: user.uid, revision});
+      await loadShow(local);
+      closeShows();
+    });
   });
 
   // ---------- viewport ----------

@@ -46,3 +46,66 @@ exports.festivalRadioApi=onRequest({region:'asia-northeast1',memory:'256MiB',tim
   fail(404,'操作が見つかりません。');
  }catch(e){if(e.status)res.status(e.status).json({error:e.message});else{console.error('Radio API error',{code:e.code});res.status(503).json({error:'保存または読み込みに失敗しました。もう一度お試しください。'});}}
 });
+
+exports.lightingShowApi = onRequest({
+ region: 'asia-northeast1', memory: '256MiB', timeoutSeconds: 30, maxInstances: 5,
+}, async (req, res) => {
+ const origin = 'https://app.urakatabu.com';
+ res.set('Cache-Control', 'no-store');
+ res.set('Vary', 'Origin');
+ if (req.get('origin') && req.get('origin') !== origin) {
+  res.status(403).json({error: '許可されていない接続元です。'});
+  return;
+ }
+ res.set('Access-Control-Allow-Origin', origin);
+ res.set('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+ res.set('Access-Control-Allow-Methods', 'GET, PUT, OPTIONS');
+ if (req.method === 'OPTIONS') {
+  res.status(204).send('');
+  return;
+ }
+ try {
+  const owner = await identity(req);
+  const shows = getFirestore().collection('lightingShowOwners').doc(owner.id).collection('shows');
+  if (req.method === 'GET' && req.path === '/shows') {
+   const snapshot = await shows.orderBy('updatedAt', 'desc').limit(100).select('name', 'mode').get();
+   res.json({shows: snapshot.docs.map(doc => ({id: doc.id, name: doc.get('name'), mode: doc.get('mode')}))});
+   return;
+  }
+  const id = req.path.match(/^\/shows\/([a-zA-Z0-9_-]{8,64})$/)?.[1];
+  if (!id) fail(404, 'ショーファイルが見つかりません。');
+  const ref = shows.doc(id);
+  if (req.method === 'GET') {
+   const snapshot = await ref.get();
+   if (!snapshot.exists) fail(404, 'ショーファイルが見つかりません。');
+   const {data, revision} = snapshot.data();
+   res.json({show: JSON.parse(data), revision});
+   return;
+  }
+  if (req.method !== 'PUT') fail(405, '許可されていない操作です。');
+  const {show, revision} = req.body || {};
+  if (!show || typeof show.name !== 'string' || !show.name.trim() || show.name.length > 100 ||
+      !['gopage', 'console'].includes(show.mode) || !Array.isArray(show.legends) ||
+      show.legends.length !== 40 || !Array.isArray(show.patch) ||
+      (revision !== null && (!Number.isInteger(revision) || revision < 1))) {
+   fail(400, 'ショーファイルの形式を確認してください。');
+  }
+  const data = JSON.stringify({name: show.name.trim(), mode: show.mode, legends: show.legends, patch: show.patch});
+  if (Buffer.byteLength(data) > 900000) fail(413, 'ショーの容量が上限を超えています。画像ラベルを減らしてください。');
+  const nextRevision = await getFirestore().runTransaction(async transaction => {
+   const snapshot = await transaction.get(ref);
+   const current = snapshot.exists ? snapshot.get('revision') : null;
+   if (current !== revision) fail(409, '別の端末で更新されています。クラウドから最新版を開いてください。');
+   const next = (current ?? 0) + 1;
+   transaction.set(ref, {name: show.name.trim(), mode: show.mode, data, revision: next, updatedAt: FieldValue.serverTimestamp()});
+   return next;
+  });
+  res.json({revision: nextRevision});
+ } catch (error) {
+  if (error.status) res.status(error.status).json({error: error.message});
+  else {
+   console.error('Lighting show request failed', {code: error.code});
+   res.status(503).json({error: 'ショーファイルの保存または読み込みに失敗しました。'});
+  }
+ }
+});
