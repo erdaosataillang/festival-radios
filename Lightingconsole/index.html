@@ -282,32 +282,37 @@
   #workspaceEmpty { display: grid; place-items: center; color: var(--sub); border: 1px solid var(--border); }
   .workspace { grid-template-rows: minmax(0, 1fr); }
   .workspace.with-faders {
-    --bank-height: clamp(175px, 30dvh, 252px);
+    --bank-height: clamp(185px, calc(30dvh + 10px), 262px);
     grid-template-rows: minmax(0, 1fr) var(--bank-height);
   }
-  .workspace.with-faders.apc-connected { --bank-height: 132px; }
-  .workspace.apc-connected .desk-fader { grid-template-rows: auto 1fr; align-items: center; }
+  .workspace.with-faders.apc-connected { --bank-height: 142px; }
+  .workspace.apc-connected .desk-fader { grid-template-rows: auto auto minmax(0, 1fr); align-items: center; }
   .desk-fader .grey-key { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .workspace.with-faders .command-menu { grid-column: 2; grid-row: 1 / span 2; }
   .fader-bank { grid-column: 1; grid-row: 2; min-width: 0; min-height: 0; }
-  .fader-bank .wtitle { height: auto; min-height: 35px; flex-wrap: wrap; }
   .desk-fader .grey-key.held-page { box-shadow: inset 0 -3px #b68be8; background: #443354; }
   .desk-fader .grey-key[data-origin-page]::after {
     content: attr(data-origin-page); position: absolute; right: 3px; top: 2px; font-size: .625rem;
     color: #e1ccff; background: #271936; padding: 1px 2px;
   }
-  .fader-bank .wtitle small { margin-left: auto; color: var(--sub); }
   #deskFaderStrips {
     display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 3px;
     padding: 4px; flex: 1; min-height: 0; overflow: clip;
   }
   .desk-fader {
-    display: grid; grid-template-rows: auto minmax(0, 1fr) auto; justify-items: center;
+    display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; justify-items: center;
     min-height: 0; background: #22252a; border: 1px solid #454a54; border-radius: 3px;
     padding: 3px; font-size: .75rem; font-variant-numeric: tabular-nums;
   }
   .desk-fader { grid-template-columns: minmax(0, 1fr) 5px; column-gap: 3px; }
   .desk-fader > :not(.desk-fader-meter) { grid-column: 1; }
+  .desk-fader-cue {
+    justify-self: stretch; min-width: 0; padding: 3px 0; text-align: center;
+    overflow: hidden; white-space: nowrap; font: 700 clamp(.5rem, 1.1vw, .75rem)/1.1 ui-monospace, monospace;
+    border-bottom: 1px solid #49576b; color: #c5daf9; background: #252e3e;
+  }
+  .desk-fader-cue.unassigned { color: var(--sub); }
+  #deskApcStatus { color: var(--sub); }
   .desk-fader-meter {
     position: relative; grid-column: 2; grid-row: 1 / -1; align-self: stretch;
     width: 100%; min-height: 0; overflow: hidden; border-radius: 2px; background: #121925;
@@ -502,9 +507,7 @@
       </div>
     </section>
     </main>
-    <section class="window fader-bank" id="deskFaderBank" aria-labelledby="deskFaderTitle" hidden>
-      <div class="wtitle"><span id="deskFaderTitle">Playback Faders</span>
-        <small id="deskApcStatus">プレビュー</small></div>
+    <section class="window fader-bank" id="deskFaderBank" aria-label="Playback Faders" hidden>
       <div id="deskFaderStrips"></div>
     </section>
     <nav class="command-menu" aria-labelledby="commandTitle">
@@ -564,6 +567,7 @@
           <span id="showName">—</span>
           <div class="midi-line"><span class="dot" id="midiDot"></span><span id="midiName">NO MIDI</span></div>
           <span id="midiCh">CH 1</span>
+          <small id="deskApcStatus" hidden></small>
         </div>
       </div>
     </nav>
@@ -1196,8 +1200,7 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
   $("btnLegend").addEventListener("click", () => {
     legendMode = !legendMode;
     render();
-    if (legendMode && canEditDeskLegends()) $("deskApcStatus").textContent = "Set Legend · フェーダー名を選択";
-    else updateDeskApcHeader();
+    updateDeskApcHeader();
   });
 
   // ---------- Halo ----------
@@ -1611,6 +1614,9 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
   for (let index = 1; index <= 9; index++) {
     const strip = document.createElement("div");
     strip.className = "desk-fader";
+    const cue = document.createElement("div");
+    cue.className = "desk-fader-cue unassigned";
+    cue.textContent = "—";
     const label = document.createElement("a");
     label.href = "#playbackView";
     label.className = "grey-key";
@@ -1644,8 +1650,8 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     const meterFill = document.createElement("div");
     meterFill.className = "desk-fader-meter-fill";
     meter.append(meterFill);
-    strip.append(label, input, level, meter);
-    deskFaders.push({strip, label, title, image, input, level, meterFill, held: new Set(), ownerPage: null});
+    strip.append(cue, label, input, level, meter);
+    deskFaders.push({strip, cue, label, title, image, input, level, meterFill, held: new Set(), ownerPage: null});
     $("deskFaderStrips").append(strip);
   }
   function setDeskFaderLevel(slot, percentage) {
@@ -1656,12 +1662,15 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     renderDeskFader(slot);
   }
   function renderDeskFader(slot) {
-    const {strip, label, title, image, input, level, meterFill, held} = deskFaders[slot];
+    const {strip, cue, label, title, image, input, level, meterFill, held} = deskFaders[slot];
     const flashed = held.size > 0;
     const ownerPage = deskFaders[slot].ownerPage;
     const shownPage = legendMode ? deskPageNumber : ownerPage ?? deskPageNumber;
     const {assignments, legends} = getFaderPage(shownPage);
     const assignment = assignments[slot];
+    cue.textContent = assignment ? "Cue " + String(assignment.playback).padStart(2, "0") : "—";
+    cue.classList.toggle("unassigned", !assignment);
+    cue.title = assignment ? "Page " + assignment.page + " · " + cue.textContent : "未割り当て";
     label.classList.toggle("assigned", Boolean(assignment));
     const saved = legends[slot];
     const legend = saved?.text || "PB " + String(slot + 1).padStart(2, "0");
@@ -1858,8 +1867,10 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     const connected = deskApcPort !== null;
     desk.parentElement.classList.toggle("apc-connected", connected);
     for (const {input} of deskFaders) input.hidden = connected;
-    $("deskApcStatus").textContent = legendMode && canEditDeskLegends() ? "Set Legend · フェーダー名を選択" :
-      connected ? "APC入力待機中" : "プレビュー";
+    const editing = legendMode && canEditDeskLegends();
+    const status = $("deskApcStatus");
+    status.hidden = !canEditDeskLegends() || (!connected && !editing);
+    status.textContent = editing ? "Set Legend · フェーダー名を選択" : "APC入力待機中";
   }
   function refreshDeskMidi() {
     const ports = Array.from(midi?.inputs?.values() ?? []).filter(port => port.state === "connected");
