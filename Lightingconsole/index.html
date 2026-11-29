@@ -283,10 +283,10 @@
   }
   .workspace { grid-template-rows: minmax(0, 1fr); }
   .workspace.with-faders {
-    --bank-height: clamp(142px, 26dvh, 215px);
+    --bank-height: clamp(175px, 30dvh, 252px);
     grid-template-rows: minmax(0, 1fr) var(--bank-height);
   }
-  .workspace.with-faders.apc-connected { --bank-height: 112px; }
+  .workspace.with-faders.apc-connected { --bank-height: 132px; }
   .workspace.apc-connected .desk-fader { grid-template-rows: auto 1fr; align-items: center; }
   .desk-fader .grey-key { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .workspace.with-faders .command-menu { grid-column: 2; grid-row: 1 / span 2; }
@@ -303,13 +303,14 @@
     padding: 3px; font-size: .75rem; font-variant-numeric: tabular-nums;
   }
   .desk-fader input {
-    writing-mode: vertical-lr; direction: rtl; min-height: 0; height: 100%; width: 26px;
+    writing-mode: vertical-lr; direction: rtl; min-height: 0; height: 100%; width: 32px;
     margin: 0; accent-color: #a8c2f5; touch-action: none;
   }
   .desk-fader output { color: #b8d2ff; }
-  .desk-fader .grey-key { touch-action: none; height: 54px; width: 100%; padding: 2px; font-size: .75rem; }
+  .desk-fader .grey-key { touch-action: none; height: 72px; width: 100%; padding: 3px; font-size: .75rem; }
   .desk-fader .grey-key.has-picture::before { position: absolute; z-index: 1; top: 4px; left: 4px; }
   .desk-fader .grey-key { position: relative; }
+  body.legend-mode .desk-fader .grey-key { outline: 1px solid var(--accent); outline-offset: -2px; }
   .desk-fader .grey-key img { display: block; width: 100%; height: 100%; object-fit: contain; }
   .desk-fader.selected { border-color: #9fb8e1; background: #31394a; }
   .desk-fader .grey-key.assigned:not(.on) { background: linear-gradient(#65758d, #424e60); }
@@ -1050,7 +1051,7 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
   function layoutPad() {
     const a = padW / padH;
     const r = padArea.getBoundingClientRect();
-    const maxW = r.width - 28, maxH = r.height - 28;
+    const maxW = Math.max(1, r.width - 28), maxH = Math.max(1, r.height - 28);
     let w = maxW, h = w / a;
     if (h > maxH) { h = maxH; w = h * a; }
     padWrap.style.width = Math.floor(w) + "px";
@@ -1066,6 +1067,7 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     $("picTitle").textContent = (editingFader ? "Fader " + (faderLegendSlot + 1) : "Page " + editing) + (work.text ? " — " + work.text : "");
     picScrim.classList.add("open");
     layoutPad();
+    requestAnimationFrame(() => { if (picScrim.classList.contains("open") && work) layoutPad(); });
     if (work.img) {
       const im = new Image();
       const pictureWork = work;
@@ -1500,7 +1502,7 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
   }
   const faderLegendDialog = $("faderLegendDialog");
   let faderLegendSlot = null;
-  function canEditDeskLegends() { return state.mode === "console" && !deskApcPort; }
+  function canEditDeskLegends() { return ready && state.mode === "console"; }
   function openFaderLegend(slot) {
     faderLegendSlot = slot;
     work = {...state.faderLegends[slot]};
@@ -1552,6 +1554,11 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     }
     const track = readApcTrackKey(data);
     if (track) {
+      if (track.pressed && legendMode && canEditDeskLegends() && !document.querySelector("dialog[open], .scrim.open")) {
+        openFaderLegend(track.slot);
+        return;
+      }
+      if (track.pressed && (legendMode || faderLegendSlot !== null)) return;
       setDeskFlash(track.slot, "midi", track.pressed);
       return;
     }
@@ -1585,8 +1592,6 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
       deskApcPort = next;
       deskApcPort?.addEventListener("midimessage", applyDeskApc);
     }
-    if (selected && faderLegendSlot !== null) closeFaderLegend();
-    if (selected && $("goWorkspace").hidden) legendMode = false;
     updateDeskApcHeader();
     if (ready) render();
     $("deskMidiStatus").textContent = selected ? "入力待機中 · " + (selected.name || selected.id) :
