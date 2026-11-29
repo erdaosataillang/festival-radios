@@ -95,11 +95,12 @@ exports.lightingShowApi = onRequest({
    if (!Array.isArray(layout) || layout.length > paneIds.size ||
        layout.some(pane => !pane || !paneIds.has(pane.id) || typeof pane.wide !== 'boolean' ||
          (pane.cols !== undefined && (!Number.isInteger(pane.cols) || pane.cols < 3 || pane.cols > 12)) ||
-         (pane.rows !== undefined && (!Number.isInteger(pane.rows) || pane.rows < 2 || pane.rows > 16))) ||
+         (pane.rows !== undefined && (!Number.isInteger(pane.rows) || pane.rows < 2 || pane.rows > 16)) ||
+         (pane.buttonSize !== undefined && !['small', 'medium', 'large'].includes(pane.buttonSize))) ||
        new Set(layout.map(pane => pane.id)).size !== layout.length) {
     fail(400, 'ワークスペースの配置を確認してください。');
    }
-   return layout.map(({id, wide, cols, rows}) => ({id, wide, cols, rows}));
+   return layout.map(({id, wide, cols, rows, buttonSize}) => ({id, wide, cols, rows, buttonSize}));
   }
   function cleanAssignments(assignments) {
    if (assignments === undefined) return undefined;
@@ -132,11 +133,15 @@ exports.lightingShowApi = onRequest({
     faderPages[page] = {assignments: cleanAssignments(entry.assignments), legends: cleanFaderLegends(entry.legends)};
    }
   }
+  const workspacePage = show.workspacePage;
+  if (workspacePage != null && (!Number.isInteger(workspacePage) || workspacePage < 1 || workspacePage > 40)) {
+   fail(400, '保存するワークスペースのページを確認してください。');
+  }
   const data = JSON.stringify({name: show.name.trim(), mode: show.mode, legends: show.legends, patch: show.patch,
     layout: show.layout === undefined ? undefined : cleanLayout(show.layout),
     savedLayout: show.savedLayout == null ? show.savedLayout : cleanLayout(show.savedLayout),
     playbackAssignments: cleanAssignments(show.playbackAssignments),
-    faderLegends: cleanFaderLegends(show.faderLegends), faderPages});
+    faderLegends: cleanFaderLegends(show.faderLegends), faderPages, workspacePage});
   if (Buffer.byteLength(data) > 900000) fail(413, 'ショーの容量が上限を超えています。画像ラベルを減らしてください。');
   const nextRevision = await getFirestore().runTransaction(async transaction => {
    const snapshot = await transaction.get(ref);

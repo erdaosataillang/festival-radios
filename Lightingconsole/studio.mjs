@@ -239,7 +239,6 @@ function editPageLabel(page) {
   element('pageColor').value = entry?.colors?.[0] || '';
   element('pageColor2').value = entry?.colors?.[1] || '';
   legendDialog.showModal();
-  element('pageLegend').focus();
 }
 on('legendForm', 'submit', event => {
   event.preventDefault();
@@ -395,7 +394,7 @@ function updateSoftkeys() {
   const actions = {
     liveDeck: [
       [running ? 'Stop' : 'Go', () => setLevel(slot, running ? 0 : 127)],
-      ['名前を編集', () => { element('cueName').focus(); element('cueName').select(); }],
+      ['名前を編集', () => element('cueName').scrollIntoView({block: 'nearest'})],
       ['Shapeを編集', () => openWorkspace('program')],
       ['前のページを選択', () => choosePage(-1), element('previous').disabled],
       ['次のページを選択', () => choosePage(1), element('next').disabled],
@@ -405,7 +404,7 @@ function updateSoftkeys() {
     program: [
       [element('shapePlay').textContent, () => element('shapePlay').click()],
       ['フレームを追加', () => element('addFrame').click(), element('addFrame').disabled],
-      ['BPMを編集', () => { element('bpm').focus(); element('bpm').select(); }],
+      ['BPMを編集', () => element('bpm').scrollIntoView({block: 'nearest'})],
       ['Rateを割り当て', () => { openWorkspace('liveDeck'); cueRate.focus(); }],
       ['前のページを選択', () => choosePage(-1), element('previous').disabled],
       ['Go Page', () => element('goPage').click()],

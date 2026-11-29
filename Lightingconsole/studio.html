@@ -4,7 +4,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="CODE Mini 1000T Pro用MIDIプレイバック操作とシェイププレビュー">
 <title>CODE Playback Studio</title>
-<link rel="stylesheet" href="studio.css">
+<link rel="stylesheet" href="studio.css?v=workspace-button-size">
 <header class="console-header">
   <div class="identity"><small>CODE MINI 1000T PRO</small><h1 id="screenTitle">Go Page</h1></div>
   <div class="launcher-tools">
@@ -31,7 +31,7 @@
       <label>色 2 <select id="pageColor2"></select></label>
     </div>
     <div class="controls legend-actions">
-      <button type="button" id="cancelLegend">キャンセル</button>
+      <button type="button" id="cancelLegend" autofocus>キャンセル</button>
       <button type="submit">保存</button>
     </div>
   </form>
@@ -110,5 +110,5 @@
     <p id="deskMessage" role="status">MIDI出力 OFF</p>
   </section>
 </main>
-<script type="module" src="studio.mjs?v=apc-faders-1"></script>
+<script type="module" src="studio.mjs?v=workspace-settings"></script>
 </html>

@@ -292,8 +292,6 @@
   .workspace.with-faders .command-menu { grid-column: 2; grid-row: 1 / span 2; }
   .fader-bank { grid-column: 1; grid-row: 2; min-width: 0; min-height: 0; }
   .fader-bank .wtitle { height: auto; min-height: 35px; flex-wrap: wrap; }
-  .desk-page-controls { display: flex; align-items: center; gap: 3px; }
-  .desk-page-controls .key, .desk-page-controls select { height: 27px; padding: 0 7px; font-size: .75rem; }
   .desk-fader .grey-key.held-page { box-shadow: inset 0 -3px #b68be8; background: #443354; }
   .desk-fader .grey-key[data-origin-page]::after {
     content: attr(data-origin-page); position: absolute; right: 3px; top: 2px; font-size: .625rem;
@@ -348,6 +346,34 @@
   .playback-view-legend { width: 100%; height: 96px; object-fit: contain; background: #191c22; }
   .playback-view-details { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 0; }
   .playback-view-details dd { margin: 0; }
+  .command-account {
+    display: flex; justify-content: flex-end; align-items: center; gap: 4px; min-height: 34px;
+  }
+  #btnSetup {
+    width: 32px; height: 32px; padding: 0; border: 1px solid #4b515e; border-radius: 4px;
+    background: #303641; color: #dee7f6; font: 18px system-ui, sans-serif; cursor: pointer;
+  }
+  #btnSetup:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .settings-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .settings-panel:not([hidden]) { display: grid; gap: 10px; }
+  .workspace-desk .wtitle { touch-action: none; cursor: move; user-select: none; }
+  [data-button-size="small"] { --pane-button-width: 68px; --pane-button-height: 36px; }
+  [data-button-size="medium"] { --pane-button-width: 104px; --pane-button-height: 55px; }
+  [data-button-size="large"] { --pane-button-width: 152px; --pane-button-height: 76px; }
+  #goWorkspace[data-button-size] #grid, [data-button-size] #fixtureTiles {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--pane-button-width)), 1fr));
+  }
+  #goWorkspace[data-button-size] #grid {
+    grid-template-rows: none;
+    grid-auto-rows: var(--pane-button-height);
+    align-content: start;
+    overflow: auto;
+  }
+  .workspace-desk [data-button-size] .monitor-body .key {
+    height: auto;
+    min-height: var(--pane-button-height);
+    min-width: min(100%, var(--pane-button-width));
+  }
 </style>
 </head>
 <body>
@@ -408,17 +434,16 @@
     </main>
     <section class="window fader-bank" id="deskFaderBank" aria-labelledby="deskFaderTitle" hidden>
       <div class="wtitle"><span id="deskFaderTitle">Playback Faders</span>
-        <div class="desk-page-controls">
-          <button type="button" id="deskPrevPage" class="key" aria-label="前のフェーダーページ">‹</button>
-          <select id="deskPage" aria-label="フェーダーページ"></select>
-          <button type="button" id="deskNextPage" class="key" aria-label="次のフェーダーページ">›</button>
-        </div><small id="deskApcStatus">プレビュー</small></div>
+        <small id="deskApcStatus">プレビュー</small></div>
       <div id="deskFaderStrips"></div>
     </section>
     <nav class="command-menu" aria-labelledby="commandTitle">
       <h2 class="command-title" id="commandTitle">Go Page Menu</h2>
       <div class="command-body">
-        <urakata-account style="align-self:end"></urakata-account>
+        <div class="command-account">
+          <button type="button" id="btnSetup" aria-label="Settings" title="Settings">⚙</button>
+          <urakata-account></urakata-account>
+        </div>
         <div class="command-keys" id="mainMenu">
           <button type="button" class="key" disabled><span class="command-letter" aria-hidden="true">A</span>Edit Times</button>
           <button type="button" class="key" id="btnPlaybackOptions" aria-haspopup="dialog"><span class="command-letter" aria-hidden="true">B</span>PlayBack Options</button>
@@ -426,7 +451,7 @@
           <button type="button" class="key" id="btnShapes" aria-controls="shapesMenu"><span class="command-letter" aria-hidden="true">D</span>Shapes And Effects</button>
           <button type="button" class="key" id="btnWorkspaceMenu" aria-controls="workspaceMenu"><span class="command-letter" aria-hidden="true">E</span>Open WorkSpace Window</button>
           <button type="button" class="key" id="btnOtherMenu" aria-controls="otherMenu"><span class="command-letter" aria-hidden="true">F</span>Open Other Menu</button>
-          <button type="button" class="key" id="btnSetup"><span class="command-letter" aria-hidden="true">G</span>Settings</button>
+          <button type="button" class="key" id="workspacePreset" aria-haspopup="dialog"><span class="command-letter" aria-hidden="true">G</span>WorkSpace</button>
         </div>
         <div class="command-keys" id="workspaceMenu" hidden>
           <button type="button" class="key" id="workspaceFixture" aria-pressed="false" aria-controls="fixtureWindow"><span class="command-letter" aria-hidden="true">A</span>Fixture</button>
@@ -434,8 +459,7 @@
           <button type="button" class="key" id="workspaceMonitor" aria-pressed="false" aria-controls="monitorWindow"><span class="command-letter" aria-hidden="true">C</span>MIDI Monitor</button>
           <button type="button" class="key" id="btnPatch" aria-pressed="false" aria-controls="patchWindow"><span class="command-letter" aria-hidden="true">D</span>Patch</button>
           <button type="button" class="key" id="workspaceStudio" aria-pressed="false" aria-controls="studioWorkspace"><span class="command-letter" aria-hidden="true">E</span>Playback Studio</button>
-          <button type="button" class="key" id="workspacePreset" aria-haspopup="dialog"><span class="command-letter" aria-hidden="true">F</span>WorkSpace</button>
-          <button type="button" class="key" data-menu-back><span class="command-letter" aria-hidden="true">G</span>Back</button>
+          <button type="button" class="key" data-menu-back><span class="command-letter" aria-hidden="true">F</span>Back</button>
         </div>
         <div class="command-keys" id="otherMenu" hidden>
           <button type="button" class="key" id="btnShows"><span class="command-letter" aria-hidden="true">A</span>Shows</button>
@@ -586,6 +610,15 @@
   <div class="dwin" style="width:min(560px,94vw)">
     <div class="wtitle"><span>Settings</span><button class="key xbtn" id="setupX">✕</button></div>
     <div class="dbody" style="flex-direction:column;overflow:auto">
+      <div class="settings-nav" role="group" aria-label="Settings">
+        <button type="button" class="key" data-settings="network" aria-controls="settingsNetwork">Network Settings</button>
+        <button type="button" class="key" data-settings="dmx" aria-controls="settingsDmx">DMX Settings</button>
+        <button type="button" class="key" data-settings="midi" aria-controls="settingsMidi">MIDI Settings</button>
+        <button type="button" class="key" data-settings="user" aria-controls="settingsUser">User Settings</button>
+      </div>
+      <section id="settingsNetwork" class="settings-panel">ネットワーク設定項目は準備中です。</section>
+      <section id="settingsDmx" class="settings-panel" hidden>DMX出力設定は準備中です。</section>
+      <section id="settingsMidi" class="settings-panel" hidden>
       <div><div class="lbl">MIDI OUTPUT</div><select id="outSel"></select></div>
       <div class="monitor-controls">
         <label>APC mini mk2 入力 <select id="deskApcInput" disabled><option value="">選択なし</option></select></label>
@@ -600,6 +633,8 @@
           <button class="key" id="chUp">+</button>
         </div>
       </div>
+      </section>
+      <section id="settingsUser" class="settings-panel" hidden>
       <div>
         <div class="lbl">BACKUP (CURRENT SHOW)</div>
         <textarea id="backupText" spellcheck="false"></textarea>
@@ -607,6 +642,7 @@
         <div class="msg" id="backupMsg"></div>
       </div>
       <div class="msg">V3.0</div>
+      </section>
     </div>
   </div>
 </div>
@@ -619,12 +655,14 @@
   <div class="wtitle"><span id="paneSettingsTitle">ウィンドウ設定</span></div>
   <form method="dialog" class="monitor-body">
     <div class="monitor-controls">
-      <label>横幅（列） <input id="paneCols" type="number" min="3" max="12" required></label>
-      <label>高さ（行） <input id="paneRows" type="number" min="2" max="16" required></label>
+      <label>ボタンサイズ
+        <select id="paneButtonSize">
+          <option value="">自動</option><option value="small">小</option>
+          <option value="medium">中</option><option value="large">大</option>
+        </select>
+      </label>
     </div>
     <div class="monitor-controls">
-      <button type="button" class="key" id="paneEarlier">前へ</button>
-      <button type="button" class="key" id="paneLater">後ろへ</button>
       <button type="submit" class="key" id="paneApply">適用</button>
       <button type="button" class="key" id="paneCancel">閉じる</button>
     </div>
@@ -635,8 +673,8 @@
   <div class="monitor-body">
     <p id="workspacePresetStatus" role="status"></p>
     <div class="monitor-controls">
-      <button type="button" class="key" id="saveWorkspace">現在の配置を保存</button>
-      <button type="button" class="key" id="recallWorkspace">保存した配置を呼び出す</button>
+      <button type="button" class="key" id="saveWorkspace">現在のページと配置を保存</button>
+      <button type="button" class="key" id="recallWorkspace">保存したページと配置を呼び出す</button>
       <button type="button" class="key" id="closeWorkspacePreset">閉じる</button>
     </div>
   </div>
@@ -660,7 +698,7 @@
     <label>フェーダー名 <input id="faderLegendText" type="text" maxlength="24" autocomplete="off"></label>
     <div class="monitor-controls">
       <button type="submit" class="key">保存</button>
-      <button type="button" class="key" id="cancelFaderLegend">閉じる</button>
+      <button type="button" class="key" id="cancelFaderLegend" autofocus>閉じる</button>
     </div>
   </form>
 </dialog>
@@ -792,7 +830,7 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     if (!ready) return saveChain;
     meta.channel = state.channel; meta.outputId = state.outputId; meta.pen = state.pen;
     const id = meta.current;
-    const showData = { legends: state.legends.map(l => Object.assign({}, l)), patch: state.patch.map(fixture => ({...fixture})), mode: state.mode, layout: state.layout, savedLayout: state.savedLayout, faderPages: state.faderPages, cloud: state.cloud };
+    const showData = { legends: state.legends.map(l => Object.assign({}, l)), patch: state.patch.map(fixture => ({...fixture})), mode: state.mode, layout: state.layout, savedLayout: state.savedLayout, workspacePage: state.workspacePage, faderPages: state.faderPages, cloud: state.cloud };
     const metaCopy = JSON.parse(JSON.stringify(meta));
     saveChain = saveChain.then(() => kvSet("show:" + id, showData)).then(() => kvSet("meta", metaCopy));
     return saveChain;
@@ -820,7 +858,7 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     meta = m;
     const sh = await kvGet("show:" + meta.current);
     const ch = parseInt(meta.channel, 10);
-    state = { legends: normalizeLegends(sh && sh.legends), patch: normalizePatch(sh?.patch), mode: showMode(sh?.mode), layout: readLayout(sh?.layout, showMode(sh?.mode)), savedLayout: readSavedLayout(sh?.savedLayout), faderPages: readFaderPages(sh?.faderPages, sh?.playbackAssignments, sh?.faderLegends), cloud: sh?.cloud ?? null, channel: ch >= 1 && ch <= 16 ? ch : 1,
+    state = { legends: normalizeLegends(sh && sh.legends), patch: normalizePatch(sh?.patch), mode: showMode(sh?.mode), layout: readLayout(sh?.layout, showMode(sh?.mode)), savedLayout: readSavedLayout(sh?.savedLayout), workspacePage: readWorkspacePage(sh?.workspacePage), faderPages: readFaderPages(sh?.faderPages, sh?.playbackAssignments, sh?.faderLegends), cloud: sh?.cloud ?? null, channel: ch >= 1 && ch <= 16 ? ch : 1,
               outputId: typeof meta.outputId === "string" ? meta.outputId : "all", pen: normalizePen(meta.pen) };
     ready = true;
     renderDesk(); refreshMidiUI();
@@ -1153,8 +1191,7 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
       closePicture();
       $("faderLegendText").value = work.text;
       faderLegendDialog.showModal();
-      $("faderLegendText").focus();
-    } else { closePicture(); paintPreview(); legendText.focus(); }
+    } else { closePicture(); paintPreview(); }
   });
   $("tabDraw").addEventListener("click", () => {});
 
@@ -1234,6 +1271,17 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
 
   // ---------- Setup ----------
   const setupScrim = $("setupScrim"), backupText = $("backupText"), backupMsg = $("backupMsg");
+  const settingsButtons = [...setupScrim.querySelectorAll("[data-settings]")];
+  function selectSettings(category) {
+    for (const button of settingsButtons) {
+      const selected = button === category;
+      button.classList.toggle("on", selected);
+      button.setAttribute("aria-pressed", String(selected));
+      $(button.getAttribute("aria-controls")).hidden = !selected;
+    }
+  }
+  settingsButtons.forEach(button => button.addEventListener("click", () => selectSettings(button)));
+  selectSettings(settingsButtons[0]);
   $("btnSetup").addEventListener("click", () => {
     $("chVal").textContent = state.channel; backupText.value = showJSON(); backupMsg.textContent = "";
     refreshMidiUI(); setupScrim.classList.add("open");
@@ -1244,9 +1292,9 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
   $("chDown").addEventListener("click", () => setCh(state.channel - 1));
   $("chUp").addEventListener("click", () => setCh(state.channel + 1));
   $("backupCopy").addEventListener("click", () => {
-    backupText.value = showJSON(); backupText.select();
+    backupText.value = showJSON();
     const done = () => { backupMsg.textContent = "COPIED"; };
-    const fb = () => { try { document.execCommand("copy"); done(); } catch (e) { backupMsg.textContent = "SELECT AND COPY"; } };
+    const fb = () => { backupMsg.textContent = "SELECT AND COPY"; };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(backupText.value).then(done, fb); else fb();
   });
   $("backupLoad").addEventListener("click", () => {
@@ -1259,8 +1307,8 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
   });
 
   // ---------- Shows ----------
-  function showJSON(name, legends, patch, mode, layout, savedLayout = state.savedLayout, faderPages = state.faderPages) {
-    return JSON.stringify({ app: "1000T GO PAGE", format: 3, name: name || meta.names[meta.current], legends: legends || state.legends, patch: patch || state.patch, mode: showMode(mode ?? state.mode), layout: layout ?? state.layout, savedLayout, faderPages });
+  function showJSON(name, legends, patch, mode, layout, savedLayout = state.savedLayout, faderPages = state.faderPages, workspacePage = state.workspacePage) {
+    return JSON.stringify({ app: "1000T GO PAGE", format: 3, name: name || meta.names[meta.current], legends: legends || state.legends, patch: patch || state.patch, mode: showMode(mode ?? state.mode), layout: layout ?? state.layout, savedLayout, faderPages, workspacePage });
   }
   const showsScrim = $("showsScrim"), showRows = $("showRows"), showNameInput = $("showNameInput"), showsMsg = $("showsMsg");
   let selShow = null;
@@ -1296,6 +1344,7 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     state.mode = showMode(sh?.mode);
     state.layout = readLayout(sh?.layout, state.mode);
     state.savedLayout = readSavedLayout(sh?.savedLayout);
+    state.workspacePage = readWorkspacePage(sh?.workspacePage);
     state.faderPages = readFaderPages(sh?.faderPages, sh?.playbackAssignments, sh?.faderLegends);
     deskPageNumber = current || 1;
     legendMode = false;
@@ -1312,11 +1361,11 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     let n = 2; while (names.has(base + " " + n)) n++;
     return base + " " + n;
   }
-  async function addShow(name, legends, patch, mode, cloud = null, layout, savedLayout, faderPages, playbackAssignments, faderLegends) {
+  async function addShow(name, legends, patch, mode, cloud = null, layout, savedLayout, faderPages, playbackAssignments, faderLegends, workspacePage) {
     const id = newId();
     meta.order.push(id);
     meta.names[id] = uniqueName(name);
-    await kvSet("show:" + id, { legends: normalizeLegends(legends), patch: normalizePatch(patch), mode: showMode(mode), layout: readLayout(layout, showMode(mode)), savedLayout: readSavedLayout(savedLayout), faderPages: readFaderPages(faderPages, playbackAssignments, faderLegends), cloud });
+    await kvSet("show:" + id, { legends: normalizeLegends(legends), patch: normalizePatch(patch), mode: showMode(mode), layout: readLayout(layout, showMode(mode)), savedLayout: readSavedLayout(savedLayout), workspacePage: readWorkspacePage(workspacePage), faderPages: readFaderPages(faderPages, playbackAssignments, faderLegends), cloud });
     await save();
     selShow = id; showNameInput.value = meta.names[id];
     drawShowRows();
@@ -1325,7 +1374,7 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
   async function loadStudio(frame) {
     frame.dataset.loading = 'true';
     try {
-      const response = await fetch('./studio.html?v=apc-faders-1');
+      const response = await fetch('./studio.html?v=workspace-settings');
       if (!response.ok) throw new Error('Studio unavailable');
       frame.srcdoc = await response.text();
       $("studioLoadError").hidden = true;
@@ -1341,6 +1390,7 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     patchWindow: "btnPatch", monitorWindow: "workspaceMonitor", fixtureWindow: "workspaceFixture",
   };
   const desk = document.querySelector(".workspace-desk");
+  const paneButtonSizes = ["small", "medium", "large"];
   function readLayout(layout, mode) {
     if (!Array.isArray(layout)) return [{id: mode === "console" ? "studioWorkspace" : "goWorkspace", wide: false}];
     const seen = new Set();
@@ -1348,10 +1398,11 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
       if (!item || !Object.hasOwn(panes, item.id) || seen.has(item.id)) return false;
       seen.add(item.id);
       return true;
-    }).map(({id, wide, cols, rows}) => ({
+    }).map(({id, wide, cols, rows, buttonSize}) => ({
       id, wide: wide === true,
       ...(Number.isInteger(cols) && cols >= 3 && cols <= 12 ? {cols} : {}),
       ...(Number.isInteger(rows) && rows >= 2 && rows <= 16 ? {rows} : {}),
+      ...(paneButtonSizes.includes(buttonSize) ? {buttonSize} : {}),
     }));
   }
   function readSavedLayout(layout) {
@@ -1369,7 +1420,6 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     const consoleMode = state.mode === "console";
     if (consoleMode && !current) current = deskPageNumber;
     $("deskFaderBank").hidden = !consoleMode;
-    updateDeskPageControls();
     if (!consoleMode) releaseDeskFlashes();
     else deskFaders.forEach((_, slot) => renderDeskFader(slot));
     desk.parentElement.classList.toggle("with-faders", consoleMode);
@@ -1380,11 +1430,15 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
       const pane = $(id);
       pane.hidden = index < 0;
       pane.style.order = index;
-      if (index >= 0) applyPaneSize(pane, paneSize(state.layout[index]));
+      const item = state.layout[index];
+      if (item) applyPaneSize(pane, paneSize(item));
+      if (item?.buttonSize) pane.dataset.buttonSize = item.buttonSize;
+      else delete pane.dataset.buttonSize;
       $(key).classList.toggle("on", !pane.hidden);
       $(key).setAttribute("aria-pressed", String(!pane.hidden));
     }
     if ($("goWorkspace").hidden && !canEditDeskLegends()) legendMode = false;
+    syncStudioButtonSize();
     studioVisible = !$("studioWorkspace").hidden;
     if (studioVisible) {
       const frame = $("studioFrame");
@@ -1410,7 +1464,6 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     $(id).scrollIntoView({block: "nearest", inline: "nearest"});
   }
   let deskPageNumber = 1;
-  const deskPageSelect = $("deskPage");
   const emptyFaderPage = {assignments: readPlaybackAssignments(), legends: readFaderLegends()};
   function readFaderPages(data, assignments, legends) {
     const pages = {};
@@ -1432,26 +1485,15 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     if (!create) return emptyFaderPage;
     return state.faderPages[page] = {assignments: readPlaybackAssignments(), legends: readFaderLegends()};
   }
-  function updateDeskPageControls() {
-    deskPageSelect.value = deskPageNumber;
-    $("deskPrevPage").disabled = deskPageNumber <= 1;
-    $("deskNextPage").disabled = deskPageNumber >= PAGES;
-  }
   function changeDeskPage(page, sendToCode = false) {
     if (!ready || !Number.isInteger(page) || page < 1 || page > PAGES) return;
     const changed = deskPageNumber !== page;
     current = deskPageNumber = page;
     // CODE Mini 1000T: switch PB page = Bn (page - 1) 00.
     if (sendToCode) send([0xB0 | (state.channel - 1), page - 1, 0x00]);
-    updateDeskPageControls();
     if (changed) releaseDeskFlashes();
     render();
   }
-  for (let page = 1; page <= PAGES; page++) deskPageSelect.add(new Option("Page " + page, page));
-  deskPageSelect.addEventListener("change", () => changeDeskPage(Number(deskPageSelect.value)));
-  $("deskPrevPage").addEventListener("click", () => changeDeskPage(deskPageNumber - 1));
-  $("deskNextPage").addEventListener("click", () => changeDeskPage(deskPageNumber + 1));
-
   const deskFaders = [];
   for (let index = 1; index <= 9; index++) {
     const strip = document.createElement("div");
@@ -1569,7 +1611,6 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
   }
   function resetDeskFaders() {
     for (const fader of deskFaders) { fader.input.value = 0; fader.ownerPage = null; }
-    updateDeskPageControls();
     releaseDeskFlashes();
   }
   window.addEventListener("blur", () => releaseDeskFlashes());
@@ -1742,11 +1783,7 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     const index = state.layout.findIndex(item => item.id === id);
     if (index < 0) return;
     settingsPaneId = id;
-    const {cols, rows} = paneSize(state.layout[index]);
-    $("paneCols").value = cols;
-    $("paneRows").value = rows;
-    $("paneEarlier").disabled = index === 0;
-    $("paneLater").disabled = index + 1 === state.layout.length;
+    $("paneButtonSize").value = state.layout[index].buttonSize ?? "";
     paneSettings.showModal();
   }
   function commitLayout(layout) {
@@ -1756,21 +1793,34 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
   }
   $("paneSettings").querySelector("form").addEventListener("submit", event => {
     event.preventDefault();
-    const cols = $("paneCols").valueAsNumber, rows = $("paneRows").valueAsNumber;
-    commitLayout(state.layout.map(item => item.id === settingsPaneId ? {...item, cols, rows, wide: cols === 12} : item));
+    const buttonSize = $("paneButtonSize").value;
+    commitLayout(readLayout(state.layout.map(item => item.id === settingsPaneId ? {...item, buttonSize} : item)));
     paneSettings.close();
   });
   $("paneCancel").addEventListener("click", () => paneSettings.close());
-  for (const [key, direction] of [["paneEarlier", -1], ["paneLater", 1]]) {
-    $(key).addEventListener("click", () => {
-      const layout = [...state.layout];
-      const index = layout.findIndex(item => item.id === settingsPaneId);
-      const next = index + direction;
-      if (index < 0 || next < 0 || next >= layout.length) return;
-      [layout[index], layout[next]] = [layout[next], layout[index]];
-      commitLayout(layout);
-      paneSettings.close();
+  function bindPaneMove(title, id) {
+    let drag = null;
+    title.addEventListener("pointerdown", event => {
+      if (!event.isPrimary || event.button !== 0 || event.target.closest("button")) return;
+      drag = {pointer: event.pointerId, x: event.clientX, y: event.clientY};
+      title.setPointerCapture(event.pointerId);
     });
+    title.addEventListener("pointerup", event => {
+      if (drag?.pointer !== event.pointerId) return;
+      const distance = Math.hypot(event.clientX - drag.x, event.clientY - drag.y);
+      drag = null;
+      if (distance < 8) return;
+      const target = document.elementFromPoint(event.clientX, event.clientY)?.closest(".workspace-desk > .window");
+      if (!target || target.id === id) return;
+      const layout = [...state.layout];
+      const from = layout.findIndex(item => item.id === id);
+      const to = layout.findIndex(item => item.id === target.id);
+      if (from < 0 || to < 0) return;
+      const [item] = layout.splice(from, 1);
+      layout.splice(to, 0, item);
+      commitLayout(layout);
+    });
+    title.addEventListener("lostpointercapture", () => { drag = null; });
   }
   function bindPaneResize(button, id) {
     const pane = $(id);
@@ -1836,12 +1886,19 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
       });
       actions.append(button);
     }
-    $(id).querySelector(".wtitle").append(actions);
+    const title = $(id).querySelector(".wtitle");
+    title.append(actions);
+    bindPaneMove(title, id);
+  }
+  function readWorkspacePage(value) {
+    return Number.isInteger(value) && value >= 1 && value <= PAGES ? value : null;
   }
   const presetDialog = $("workspacePresetDialog");
   function updatePreset(message) {
     $("recallWorkspace").disabled = state.savedLayout === null;
-    $("workspacePresetStatus").textContent = message ?? (state.savedLayout === null ? "このショーに保存した配置はありません。" : "このショーの配置を保存済みです。");
+    const previous = state.workspacePage ? "Page " + state.workspacePage + " と配置を保存済み。" : "配置を保存済み。";
+    $("workspacePresetStatus").textContent = message ?? ("現在 Page " + deskPageNumber + " · " +
+      (state.savedLayout === null ? "このショーに保存した配置はありません。" : previous));
   }
   $("workspacePreset").addEventListener("click", () => {
     if (!ready) return;
@@ -1850,11 +1907,13 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
   });
   $("saveWorkspace").addEventListener("click", async () => {
     state.savedLayout = readSavedLayout(state.layout);
+    state.workspacePage = deskPageNumber;
     await save();
-    updatePreset("現在の配置をショーに保存しました。");
+    updatePreset("Page " + state.workspacePage + " と配置をショーに保存しました。");
   });
   $("recallWorkspace").addEventListener("click", () => {
     if (state.savedLayout === null) return;
+    if (state.workspacePage !== null) changeDeskPage(state.workspacePage);
     commitLayout(readSavedLayout(state.savedLayout));
     presetDialog.close();
   });
@@ -1903,7 +1962,15 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
   $("emptyOpenWorkspace").addEventListener("click", event => openCommandMenu("workspaceMenu", event.currentTarget));
 
   let shapesRequested = false;
+  function syncStudioButtonSize() {
+    const root = $("studioFrame").contentDocument?.documentElement;
+    if (!root) return;
+    const size = $("studioWorkspace").dataset.buttonSize;
+    if (size) root.dataset.buttonSize = size;
+    else delete root.dataset.buttonSize;
+  }
   const studioFrame = $("studioFrame");
+  studioFrame.addEventListener("load", syncStudioButtonSize);
   function openStudioShapes() {
     if (!studioVisible) return;
     const shapesButton = studioFrame.contentDocument?.querySelector('#operationDesk:not([hidden]) [data-workspace="program"]');
@@ -1937,13 +2004,12 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
   $("skNew").addEventListener("click", async () => {
     await addShow("New Show", null);
     showsMsg.textContent = "CREATED — press Load to use it";
-    showNameInput.focus(); showNameInput.select();
   });
   $("skCopy").addEventListener("click", async () => {
     if (!selShow) return;
     if (selShow === meta.current) await save();
-    const sh = selShow === meta.current ? { legends: state.legends, patch: state.patch, mode: state.mode, layout: state.layout, savedLayout: state.savedLayout, faderPages: state.faderPages } : await kvGet("show:" + selShow);
-    await addShow(meta.names[selShow] + " copy", sh?.legends, sh?.patch, sh?.mode, null, sh?.layout, sh?.savedLayout, sh?.faderPages, sh?.playbackAssignments, sh?.faderLegends);
+    const sh = selShow === meta.current ? { legends: state.legends, patch: state.patch, mode: state.mode, layout: state.layout, savedLayout: state.savedLayout, workspacePage: state.workspacePage, faderPages: state.faderPages } : await kvGet("show:" + selShow);
+    await addShow(meta.names[selShow] + " copy", sh?.legends, sh?.patch, sh?.mode, null, sh?.layout, sh?.savedLayout, sh?.faderPages, sh?.playbackAssignments, sh?.faderLegends, sh?.workspacePage);
     showsMsg.textContent = "COPIED";
   });
   $("skExport").addEventListener("click", async () => {
@@ -1951,7 +2017,7 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     if (selShow === meta.current) await save();
     const sh = await kvGet("show:" + selShow);
     const name = meta.names[selShow];
-    const blob = new Blob([showJSON(name, normalizeLegends(sh?.legends), normalizePatch(sh?.patch), showMode(sh?.mode), readLayout(sh?.layout, showMode(sh?.mode)), readSavedLayout(sh?.savedLayout), readFaderPages(sh?.faderPages, sh?.playbackAssignments, sh?.faderLegends))], { type: "application/json" });
+    const blob = new Blob([showJSON(name, normalizeLegends(sh?.legends), normalizePatch(sh?.patch), showMode(sh?.mode), readLayout(sh?.layout, showMode(sh?.mode)), readSavedLayout(sh?.savedLayout), readFaderPages(sh?.faderPages, sh?.playbackAssignments, sh?.faderLegends), readWorkspacePage(sh?.workspacePage))], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = name.replace(/[\\/:*?"<>|]+/g, "_") + "_1000tGoPage.json";
@@ -1969,7 +2035,7 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
         const d = JSON.parse(rd.result);
         if (!d || !Array.isArray(d.legends)) throw new Error("bad");
         const name = (typeof d.name === "string" && d.name) || f.name.replace(/(_1000tGoPage)?\.json$/i, "");
-        await addShow(name, d.legends, d.patch, d.mode, null, d.layout, d.savedLayout, d.faderPages, d.playbackAssignments, d.faderLegends);
+        await addShow(name, d.legends, d.patch, d.mode, null, d.layout, d.savedLayout, d.faderPages, d.playbackAssignments, d.faderLegends, d.workspacePage);
         showsMsg.textContent = "IMPORTED — press Load to use it";
       } catch (x) { showsMsg.textContent = "INVALID FILE"; }
     };
@@ -1999,6 +2065,7 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
           state.mode = showMode(sh?.mode);
           state.layout = readLayout(sh?.layout, state.mode);
           state.savedLayout = readSavedLayout(sh?.savedLayout);
+          state.workspacePage = readWorkspacePage(sh?.workspacePage);
           state.faderPages = readFaderPages(sh?.faderPages, sh?.playbackAssignments, sh?.faderLegends);
           deskPageNumber = current || 1;
           legendMode = false;
@@ -2096,7 +2163,6 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     $("patchCancel").hidden = false;
     $("patchStatus").textContent = "";
     updatePatchType();
-    $("patchName").focus();
   }
   $("patchType").addEventListener("change", updatePatchType);
   $("patchCancel").addEventListener("click", () => {
@@ -2121,7 +2187,6 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     if (!$("fixtureWindow").hidden) renderFixtures();
     $("patchStatus").textContent = updated ? "変更を保存しました。" : "パッチしました。";
     if (!updated && fixture.address + fixture.channels <= 512) $("patchAddress").value = fixture.address + fixture.channels;
-    $("patchName").focus();
   });
 
   // ---------- Account-owned cloud shows ----------
@@ -2196,7 +2261,7 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     if (!id) { showsMsg.textContent = "クラウドのショーを選んでください。"; return; }
     void runCloud(async user => {
       const {show, revision} = await cloudRequest(user, "/shows/" + id);
-      const local = await addShow(show.name, show.legends, show.patch, show.mode, {id, owner: user.uid, revision}, show.layout, show.savedLayout, show.faderPages, show.playbackAssignments, show.faderLegends);
+      const local = await addShow(show.name, show.legends, show.patch, show.mode, {id, owner: user.uid, revision}, show.layout, show.savedLayout, show.faderPages, show.playbackAssignments, show.faderLegends, show.workspacePage);
       await loadShow(local);
       closeShows();
     });
