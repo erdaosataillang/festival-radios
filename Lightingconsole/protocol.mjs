@@ -45,3 +45,12 @@ export function readApcTrackKey(bytes) {
       !Number.isInteger(velocity) || velocity < 0 || velocity > 127) return null;
   return {slot: note - 0x64, pressed: status === 0x90 && velocity > 0};
 }
+
+// APC Scene Launch (right-hand Soft Keys) are notes 112–119 on channel 1.
+export function readApcSoftKeyPress(bytes) {
+  if (bytes.length !== 3) return null;
+  const [status, note, velocity] = bytes;
+  if (status !== 0x90 || !Number.isInteger(note) || note < 0x70 || note > 0x77 ||
+      !Number.isInteger(velocity) || velocity < 1 || velocity > 127) return null;
+  return note - 0x70;
+}
