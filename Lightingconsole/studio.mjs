@@ -1,3 +1,4 @@
+import { observeButtonGrid } from './fit-buttons.mjs?v=fit-1';
 import { playbackPage, playbackLevel, readPlayback, shapeValue, readApcFader } from './protocol.mjs?v=apc-faders-1';
 
 const element = id => document.getElementById(id);
@@ -147,6 +148,11 @@ for (let slot = 0; slot < 15; slot++) {
   element('activeCues').append(activeKey);
   cueTiles.push(tile);
   element('cueGrid').append(tile);
+}
+if (window.frameElement) {
+  document.documentElement.dataset.embedded = '';
+  observeButtonGrid(element('pageGrid'), document.documentElement, [104, 65]);
+  observeButtonGrid(element('cueGrid'), document.documentElement, [104, 65]);
 }
 const cueRate = element('cueRate');
 cueRate.add(option('', '割当なし'));

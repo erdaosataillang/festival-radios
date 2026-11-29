@@ -308,10 +308,54 @@ body:has(.page-home:not([hidden])) .identity small { color: #b7c8df; }
   .page-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(64px, auto); }
 }
 
-:root[data-button-size="small"] { --cue-width: 68px; --cue-height: 36px; }
-:root[data-button-size="medium"] { --cue-width: 104px; --cue-height: 55px; }
-:root[data-button-size="large"] { --cue-width: 152px; --cue-height: 76px; }
-:root[data-button-size] .cue-grid {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--cue-width)), 1fr));
+[data-embedded] body:has(#pageHome:not([hidden]), #operationDesk:not([hidden]) #liveDeck:not([hidden])) {
+  height: 100dvh; display: flex; flex-direction: column;
 }
-:root[data-button-size] .cue-tile { min-height: var(--cue-height); }
+[data-embedded] .console-header { flex: none; }
+[data-embedded] #pageHome, [data-embedded] #operationDesk:has(#liveDeck:not([hidden])) {
+  flex: 1; width: 100%; min-height: 0;
+}
+[data-embedded] #pageHome { grid-template-rows: auto minmax(0, 1fr); }
+[data-embedded] #pageGrid[data-fitted] {
+  grid-template-columns: repeat(var(--fit-columns), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--fit-rows), var(--fit-height));
+  align-content: start;
+  gap: var(--fit-row-gap) var(--fit-column-gap);
+  overflow: clip;
+}
+[data-embedded] #pageGrid .page-tile {
+  container-type: size; min-width: 0; min-height: 0; overflow: clip; padding: 0 2px; gap: 0;
+}
+[data-embedded] #pageGrid .page-tile > * { font-size: min(30cqb, 21cqi, 13px); }
+[data-embedded] #pageGrid .page-swatches i { height: min(25cqb, 20px); }
+[data-embedded] #operationDesk:has(#liveDeck:not([hidden])) .console-screen {
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
+  overflow: clip;
+}
+[data-embedded] #operationDesk:has(#liveDeck:not([hidden])) .workspaces {
+  min-height: 0;
+}
+[data-embedded] #liveDeck:not([hidden]) {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  overflow: clip;
+}
+[data-embedded] .cue-grid[data-fitted] {
+  grid-template-columns: repeat(var(--fit-columns), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--fit-rows), var(--fit-height));
+  gap: var(--fit-row-gap) var(--fit-column-gap);
+  align-content: start;
+  overflow: clip;
+}
+[data-embedded] .cue-grid[data-fitted] .cue-tile {
+  container-type: size; min-height: 0; padding: 0 2px; gap: 0; overflow: clip;
+}
+[data-embedded] .cue-grid[data-fitted] .cue-tile > * {
+  font-size: min(27cqb, 28cqi, 13px);
+}
+@media (max-width: 680px) {
+  [data-embedded] #operationDesk:has(#liveDeck:not([hidden])) .console-screen {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+}
