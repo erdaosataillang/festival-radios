@@ -310,7 +310,8 @@
   .desk-fader .grey-key { touch-action: none; height: 72px; width: 100%; padding: 3px; font-size: .75rem; }
   .desk-fader .grey-key.has-picture::before { position: absolute; z-index: 1; top: 4px; left: 4px; }
   .desk-fader .grey-key { position: relative; }
-  body.legend-mode .desk-fader .grey-key { outline: 1px solid var(--accent); outline-offset: -2px; }
+  .desk-fader .grey-key:disabled { opacity: 1; cursor: default; }
+  body.legend-mode .desk-fader .grey-key:not(:disabled) { outline: 1px solid var(--accent); outline-offset: -2px; }
   .desk-fader .grey-key img { display: block; width: 100%; height: 100%; object-fit: contain; }
   .desk-fader.selected { border-color: #9fb8e1; background: #31394a; }
   .desk-fader .grey-key.assigned:not(.on) { background: linear-gradient(#65758d, #424e60); }
@@ -940,6 +941,7 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     $("btnLegend").classList.toggle("on", legendMode);
     $("btnLegend").setAttribute("aria-pressed", String(legendMode));
     $("btnLegend").disabled = $("goWorkspace").hidden && !canEditDeskLegends();
+    for (const {label} of deskFaders) label.disabled = !(legendMode && canEditDeskLegends());
     $("btnPrevPage").disabled = $("goWorkspace").hidden || legendMode || !current || current <= 1;
     $("btnNextPage").disabled = $("goWorkspace").hidden || legendMode || current >= PAGES;
     $("showName").textContent = meta ? meta.names[meta.current] : "—";
@@ -1369,25 +1371,9 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     image.alt = "";
     image.hidden = true;
     label.append(title, image);
-    label.setAttribute("aria-label", title.textContent + " グレーキー（Flash）");
-    label.setAttribute("aria-pressed", "false");
+    label.setAttribute("aria-label", title.textContent + " レジェンド");
+    label.disabled = true;
     const slot = index - 1;
-    label.addEventListener("pointerdown", event => {
-      if (event.button !== 0 || (legendMode && canEditDeskLegends())) return;
-      label.setPointerCapture(event.pointerId);
-      setDeskFlash(slot, "pointer:" + event.pointerId, true);
-    });
-    for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
-      label.addEventListener(type, event => setDeskFlash(slot, "pointer:" + event.pointerId, false));
-    }
-    for (const [type, pressed] of [["keydown", true], ["keyup", false]]) {
-      label.addEventListener(type, event => {
-        if ((legendMode && canEditDeskLegends()) || (event.key !== " " && event.key !== "Enter")) return;
-        event.preventDefault();
-        setDeskFlash(slot, "keyboard", pressed);
-      });
-    }
-    label.addEventListener("blur", () => setDeskFlash(slot, "keyboard", false));
     label.addEventListener("click", () => {
       if (legendMode && canEditDeskLegends()) openFaderLegend(slot);
     });
@@ -1421,7 +1407,6 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     label.setAttribute("aria-label", legend + " · フェーダー " + (slot + 1) + " · " + label.title);
     strip.classList.toggle("selected", flashed);
     label.classList.toggle("on", flashed);
-    label.setAttribute("aria-pressed", String(flashed));
     level.value = input.value + "%" + (flashed ? " · Flash" : "");
   }
   function setDeskFlash(slot, source, pressed) {
