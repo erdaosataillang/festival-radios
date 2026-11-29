@@ -137,11 +137,16 @@ exports.lightingShowApi = onRequest({
   if (workspacePage != null && (!Number.isInteger(workspacePage) || workspacePage < 1 || workspacePage > 40)) {
    fail(400, '保存するワークスペースのページを確認してください。');
   }
+  const workspaceLegend = show.workspaceLegend;
+  if (workspaceLegend !== undefined && (typeof workspaceLegend !== 'string' ||
+      (workspaceLegend && !/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(workspaceLegend)))) {
+   fail(400, 'ワークスペースの画像ラベルを確認してください。');
+  }
   const data = JSON.stringify({name: show.name.trim(), mode: show.mode, legends: show.legends, patch: show.patch,
     layout: show.layout === undefined ? undefined : cleanLayout(show.layout),
     savedLayout: show.savedLayout == null ? show.savedLayout : cleanLayout(show.savedLayout),
     playbackAssignments: cleanAssignments(show.playbackAssignments),
-    faderLegends: cleanFaderLegends(show.faderLegends), faderPages, workspacePage});
+    faderLegends: cleanFaderLegends(show.faderLegends), faderPages, workspacePage, workspaceLegend});
   if (Buffer.byteLength(data) > 900000) fail(413, 'ショーの容量が上限を超えています。画像ラベルを減らしてください。');
   const nextRevision = await getFirestore().runTransaction(async transaction => {
    const snapshot = await transaction.get(ref);
