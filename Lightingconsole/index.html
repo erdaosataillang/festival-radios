@@ -347,9 +347,46 @@
     font: 700 .625rem/1 ui-monospace, monospace;
     pointer-events: none;
   }
-  .playback-view-legend { width: 100%; height: 96px; object-fit: contain; background: #191c22; }
-  .playback-view-details { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 0; }
-  .playback-view-details dd { margin: 0; }
+  #playbackView {
+    position: absolute; inset: 0 0 auto; z-index: 10; height: 64%; min-height: min(100%, 185px);
+    border-color: #66707b; background: #25282c; box-shadow: 0 5px 16px #0009;
+  }
+  #playbackView .wtitle { cursor: default; }
+  #playbackView .xbtn { margin-left: auto; height: 29px; }
+  .playback-view-header {
+    display: flex; align-items: center; gap: 8px; padding: 5px 8px;
+    background: #323840; border-bottom: 1px solid #59636e; font-size: .8rem;
+  }
+  .playback-view-header strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #playbackViewFader { flex: none; font: 700 .72rem ui-monospace, monospace; color: #c1d3e9; }
+  .playback-view-legend { width: 39px; height: 25px; object-fit: contain; background: #1a2231; }
+  .playback-view-body {
+    flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(72px, 14%, 136px);
+  }
+  .playback-view-table-wrap { overflow: auto; }
+  .playback-view-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: clamp(.6rem, 1.3vw, .82rem); }
+  .playback-view-table :is(th, td) { padding: 5px 3px; border: 1px solid #49515b; text-align: center; overflow-wrap: anywhere; }
+  .playback-view-table th { background: linear-gradient(#616973, #3e454e); color: #f1f4f9; }
+  .playback-view-table td { background: #2a3038; }
+  .playback-view-table tr[data-active] td { background: #343d36; }
+  .playback-view-table tr[data-selected] td { box-shadow: inset 0 0 0 1px #88b7fc; }
+  .playback-view-table td:first-child { padding: 0; }
+  .playback-view-table .key { width: 100%; height: auto; min-height: 32px; padding: 3px; font: inherit; }
+  #playbackViewLevel {
+    position: relative; isolation: isolate; display: block; padding: 3px 0; overflow: hidden;
+    background: #1a2028; color: #e3edf9; font-variant-numeric: tabular-nums;
+  }
+  #playbackViewLevel::before {
+    content: ""; position: absolute; inset: 0 auto 0 0; z-index: -1;
+    width: var(--playback-level, 0%); background: #28533d;
+  }
+  .playback-view-softkeys {
+    display: flex; flex-direction: column; gap: 3px; padding: 4px;
+    border-left: 1px solid #515861; background: #1e2125;
+  }
+  .playback-view-softkeys .key { height: 35px; padding: 2px; font-size: .72rem; }
+  .playback-view-softkeys .key:disabled { opacity: .45; }
+  #playbackViewEmpty { margin: 0; padding: 9px; color: var(--sub); font-size: .78rem; }
   .command-account {
     display: flex; justify-content: flex-end; align-items: center; gap: 4px; min-height: 34px;
   }
@@ -506,6 +543,39 @@
         <div id="fixtureTiles"></div>
       </div>
     </section>
+      <section class="window" id="playbackView" aria-labelledby="playbackViewTitle" hidden>
+        <div class="wtitle">
+          <span id="playbackViewTitle">Playback View</span>
+          <button type="button" class="key xbtn" id="closePlaybackView" aria-label="Playback View を閉じる">✕</button>
+        </div>
+        <div class="playback-view-header">
+          <img id="playbackViewPicture" class="playback-view-legend" alt="手書きレジェンド" hidden>
+          <strong id="playbackViewLegend"></strong>
+          <span id="playbackViewFader"></span>
+        </div>
+        <div class="playback-view-body">
+          <div class="playback-view-table-wrap">
+            <table class="playback-view-table" aria-label="割り当てられたCue">
+              <thead><tr><th scope="col">Cue</th><th scope="col">Legend</th><th scope="col">Page</th><th scope="col">Playback</th><th scope="col">Level</th></tr></thead>
+              <tbody>
+                <tr id="playbackViewCueRow" hidden>
+                  <td><button type="button" class="key" id="playbackViewCue" aria-pressed="false"></button></td>
+                  <td id="playbackViewCueLegend"></td>
+                  <td id="playbackViewPage"></td>
+                  <td id="playbackViewAssignment"></td>
+                  <td><output id="playbackViewLevel"></output></td>
+                </tr>
+              </tbody>
+            </table>
+            <p id="playbackViewEmpty" hidden>このフェーダーにCueは割り当てられていません。</p>
+          </div>
+          <div class="playback-view-softkeys" role="group" aria-label="Playback View 操作">
+            <button type="button" class="key" id="playbackViewOptions">Playback Options</button>
+            <button type="button" class="key" id="playbackViewPrevious">↑ Prev Fader</button>
+            <button type="button" class="key" id="playbackViewNext">↓ Next Fader</button>
+          </div>
+        </div>
+      </section>
     </main>
     <section class="window fader-bank" id="deskFaderBank" aria-label="Playback Faders" hidden>
       <div id="deskFaderStrips"></div>
@@ -789,18 +859,7 @@
   </form>
 </dialog>
 
-<dialog class="workspace-dialog" id="playbackView" aria-labelledby="playbackViewTitle">
-  <div class="wtitle"><span id="playbackViewTitle">Playback View</span><button type="button" class="key xbtn" id="closePlaybackView" aria-label="閉じる">✕</button></div>
-  <div class="monitor-body">
-    <h2 id="playbackViewLegend"></h2>
-    <img id="playbackViewPicture" class="playback-view-legend" alt="手書きレジェンド" hidden>
-    <dl class="playback-view-details">
-      <dt>フェーダー</dt><dd id="playbackViewFader"></dd>
-      <dt>割り当て</dt><dd id="playbackViewAssignment"></dd>
-      <dt>レベル</dt><dd id="playbackViewLevel"></dd>
-    </dl>
-  </div>
-</dialog>
+
 
 <script type="module">
   import { adjustPane, deskColumns, deskRows, fitPane, newPane, placeLegacyPanes } from "./workspace-layout.mjs?v=1";
@@ -1535,7 +1594,7 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     const consoleMode = state.mode === "console";
     if (consoleMode && !current) current = deskPageNumber;
     $("deskFaderBank").hidden = !consoleMode;
-    if (!consoleMode) releaseDeskFlashes();
+    if (!consoleMode) { closePlaybackView(); releaseDeskFlashes(); }
     else deskFaders.forEach((_, slot) => renderDeskFader(slot));
     desk.parentElement.classList.toggle("with-faders", consoleMode);
     updateDeskApcHeader();
@@ -1620,7 +1679,7 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     const label = document.createElement("a");
     label.href = "#playbackView";
     label.className = "grey-key";
-    label.setAttribute("aria-haspopup", "dialog");
+    label.setAttribute("aria-controls", "playbackView");
     const title = document.createElement("span");
     title.textContent = "PB " + String(index).padStart(2, "0");
     const image = document.createElement("img");
@@ -1691,32 +1750,73 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     const percentage = input.value + "%";
     meterFill.style.height = percentage;
     level.value = percentage + (flashed ? " · Flash" : "");
-    if (playbackView.open && playbackViewSlot === slot) renderPlaybackView(slot);
+    if (!playbackView.hidden && playbackViewSlot === slot) renderPlaybackView(slot);
   }
   const playbackView = $("playbackView");
   let playbackViewSlot = null;
+  let selectedCue = null;
   function renderPlaybackView(slot) {
-    const {title, level} = deskFaders[slot];
-    const page = deskFaders[slot].ownerPage ?? deskPageNumber;
+    const {title, level, input, held, ownerPage} = deskFaders[slot];
+    const page = ownerPage ?? deskPageNumber;
     const {assignments, legends} = getFaderPage(page);
     const assignment = assignments[slot];
+    const legend = legends[slot]?.text || title.textContent;
     const picture = legends[slot]?.img;
     const image = $("playbackViewPicture");
     image.hidden = !picture;
     if (picture && image.getAttribute("src") !== picture) image.src = picture;
     else if (!picture) image.removeAttribute("src");
-    $("playbackViewLegend").textContent = title.textContent;
+    $("playbackViewLegend").textContent = legend;
     $("playbackViewFader").textContent = "Page " + page + " · Fader " + (slot + 1);
-    $("playbackViewAssignment").textContent = assignment ? "Page " + assignment.page + " · PB " + assignment.playback : "未割り当て";
-    $("playbackViewLevel").textContent = level.value;
+    $("playbackViewPrevious").disabled = slot === 0;
+    $("playbackViewNext").disabled = slot === deskFaders.length - 1;
+    const row = $("playbackViewCueRow");
+    row.hidden = !assignment;
+    $("playbackViewEmpty").hidden = Boolean(assignment);
+    if (!assignment) return;
+    const cue = $("playbackViewCue");
+    const key = [slot, page, assignment.page, assignment.playback].join(":");
+    const active = held.size > 0 || Number(input.value) > 0;
+    row.toggleAttribute("data-active", active);
+    row.toggleAttribute("data-selected", selectedCue === key);
+    cue.setAttribute("aria-pressed", String(selectedCue === key));
+    cue.dataset.selection = key;
+    cue.textContent = String(assignment.playback).padStart(2, "0");
+    $("playbackViewCueLegend").textContent = legend;
+    $("playbackViewPage").textContent = assignment.page;
+    $("playbackViewAssignment").textContent = "PB " + assignment.playback;
+    const levelDisplay = $("playbackViewLevel");
+    levelDisplay.value = level.value;
+    levelDisplay.style.setProperty("--playback-level", (held.size ? "100" : input.value) + "%");
   }
   function openPlaybackView(slot) {
+    if (playbackViewSlot !== slot) selectedCue = null;
     playbackViewSlot = slot;
+    playbackView.hidden = false;
     renderPlaybackView(slot);
-    playbackView.showModal();
   }
-  $("closePlaybackView").addEventListener("click", () => playbackView.close());
-  playbackView.addEventListener("close", () => { playbackViewSlot = null; });
+  function closePlaybackView(restoreFocus = false) {
+    if (playbackView.hidden) return;
+    const slot = playbackViewSlot;
+    playbackViewSlot = null;
+    selectedCue = null;
+    playbackView.hidden = true;
+    if (restoreFocus) deskFaders[slot].label.focus();
+  }
+  $("closePlaybackView").addEventListener("click", () => closePlaybackView(true));
+  playbackView.addEventListener("keydown", event => {
+    if (event.key === "Escape") closePlaybackView(true);
+  });
+  $("playbackViewCue").addEventListener("click", event => {
+    selectedCue = event.currentTarget.dataset.selection;
+    renderPlaybackView(playbackViewSlot);
+  });
+  $("playbackViewPrevious").addEventListener("click", () => openPlaybackView(playbackViewSlot - 1));
+  $("playbackViewNext").addEventListener("click", () => openPlaybackView(playbackViewSlot + 1));
+  $("playbackViewOptions").addEventListener("click", () => {
+    const slot = playbackViewSlot;
+    showPlaybackAssignments(deskFaders[slot].ownerPage ?? deskPageNumber, slot);
+  });
 
   function setDeskFlash(slot, source, pressed) {
     const {held} = deskFaders[slot];
@@ -1732,6 +1832,7 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     });
   }
   function resetDeskFaders() {
+    closePlaybackView();
     for (const fader of deskFaders) { fader.input.value = 0; fader.ownerPage = null; }
     releaseDeskFlashes();
   }
@@ -1764,20 +1865,24 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     assignmentInputs.push({page, playback});
     $("playbackAssignmentRows").append(row);
   }
-  $("btnPlaybackOptions").addEventListener("click", () => {
+  let assignmentPage = 1;
+  function showPlaybackAssignments(pageNumber, slot) {
     if (!ready) return;
+    assignmentPage = pageNumber;
     assignmentInputs.forEach(({page, playback}, index) => {
-      const saved = getFaderPage().assignments[index];
-      page.value = saved?.page ?? deskPageNumber;
+      const saved = getFaderPage(assignmentPage).assignments[index];
+      page.value = saved?.page ?? assignmentPage;
       playback.value = saved?.playback ?? "";
     });
-    $("playbackAssignmentsPage").textContent = "フェーダーページ " + deskPageNumber;
+    $("playbackAssignmentsPage").textContent = "フェーダーページ " + assignmentPage;
     assignmentDialog.showModal();
-  });
+    if (slot !== undefined) assignmentInputs[slot].playback.focus();
+  }
+  $("btnPlaybackOptions").addEventListener("click", () => showPlaybackAssignments(deskPageNumber));
   $("closePlaybackAssignments").addEventListener("click", () => assignmentDialog.close());
   $("playbackAssignmentsForm").addEventListener("submit", event => {
     event.preventDefault();
-    getFaderPage(deskPageNumber, true).assignments = readPlaybackAssignments(assignmentInputs.map(({page, playback}) =>
+    getFaderPage(assignmentPage, true).assignments = readPlaybackAssignments(assignmentInputs.map(({page, playback}) =>
       playback.value ? {page: page.valueAsNumber, playback: Number(playback.value)} : null));
     deskFaders.forEach((_, slot) => renderDeskFader(slot));
     save();
