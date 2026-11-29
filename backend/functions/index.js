@@ -101,24 +101,42 @@ exports.lightingShowApi = onRequest({
    }
    return layout.map(({id, wide, cols, rows}) => ({id, wide, cols, rows}));
   }
-  const assignments = show.playbackAssignments;
-  if (assignments !== undefined && (!Array.isArray(assignments) || assignments.length !== 9 ||
-      assignments.some(item => item !== null && (!item || !Number.isInteger(item.page) || item.page < 1 ||
-        item.page > 40 || !Number.isInteger(item.playback) || item.playback < 1 || item.playback > 15)))) {
-   fail(400, 'フェーダーのPlayback割り当てを確認してください。');
+  function cleanAssignments(assignments) {
+   if (assignments === undefined) return undefined;
+   if (!Array.isArray(assignments) || assignments.length !== 9 ||
+       assignments.some(item => item !== null && (!item || !Number.isInteger(item.page) || item.page < 1 ||
+         item.page > 40 || !Number.isInteger(item.playback) || item.playback < 1 || item.playback > 15))) {
+    fail(400, 'フェーダーのPlayback割り当てを確認してください。');
+   }
+   return assignments.map(item => item === null ? null : ({page: item.page, playback: item.playback}));
   }
-  const faderLegends = show.faderLegends;
-  if (faderLegends !== undefined && (!Array.isArray(faderLegends) || faderLegends.length !== 9 ||
-      faderLegends.some(legend => typeof legend === 'string' ? legend.length > 24 :
-        !legend || typeof legend.text !== 'string' || legend.text.length > 24 ||
-        typeof legend.img !== 'string' || (legend.img && !/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(legend.img))))) {
-   fail(400, 'フェーダー名を確認してください。');
+  function cleanFaderLegends(legends) {
+   if (legends === undefined) return undefined;
+   if (!Array.isArray(legends) || legends.length !== 9 ||
+       legends.some(legend => typeof legend === 'string' ? legend.length > 24 :
+         !legend || typeof legend.text !== 'string' || legend.text.length > 24 ||
+         typeof legend.img !== 'string' || (legend.img && !/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(legend.img)))) {
+    fail(400, 'フェーダー名を確認してください。');
+   }
+   return legends.map(legend => typeof legend === 'string' ? legend : ({text: legend.text, img: legend.img}));
+  }
+  let faderPages;
+  if (show.faderPages !== undefined) {
+   const pages = show.faderPages;
+   if (!pages || typeof pages !== 'object' || Array.isArray(pages)) fail(400, 'フェーダーページを確認してください。');
+   faderPages = {};
+   for (const [page, entry] of Object.entries(pages)) {
+    if (!/^(?:[1-9]|[1-3][0-9]|40)$/.test(page) || !entry || !Array.isArray(entry.assignments) || !Array.isArray(entry.legends)) {
+     fail(400, 'フェーダーページを確認してください。');
+    }
+    faderPages[page] = {assignments: cleanAssignments(entry.assignments), legends: cleanFaderLegends(entry.legends)};
+   }
   }
   const data = JSON.stringify({name: show.name.trim(), mode: show.mode, legends: show.legends, patch: show.patch,
     layout: show.layout === undefined ? undefined : cleanLayout(show.layout),
     savedLayout: show.savedLayout == null ? show.savedLayout : cleanLayout(show.savedLayout),
-    playbackAssignments: assignments?.map(item => item === null ? null : ({page: item.page, playback: item.playback})),
-    faderLegends: faderLegends?.map(legend => typeof legend === 'string' ? legend : ({text: legend.text, img: legend.img}))});
+    playbackAssignments: cleanAssignments(show.playbackAssignments),
+    faderLegends: cleanFaderLegends(show.faderLegends), faderPages});
   if (Buffer.byteLength(data) > 900000) fail(413, 'ショーの容量が上限を超えています。画像ラベルを減らしてください。');
   const nextRevision = await getFirestore().runTransaction(async transaction => {
    const snapshot = await transaction.get(ref);

@@ -291,7 +291,14 @@
   .desk-fader .grey-key { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .workspace.with-faders .command-menu { grid-column: 2; grid-row: 1 / span 2; }
   .fader-bank { grid-column: 1; grid-row: 2; min-width: 0; min-height: 0; }
-  .fader-bank .wtitle { height: 27px; }
+  .fader-bank .wtitle { height: auto; min-height: 35px; flex-wrap: wrap; }
+  .desk-page-controls { display: flex; align-items: center; gap: 3px; }
+  .desk-page-controls .key, .desk-page-controls select { height: 27px; padding: 0 7px; font-size: .75rem; }
+  .desk-fader .grey-key.held-page { box-shadow: inset 0 -3px #b68be8; background: #443354; }
+  .desk-fader .grey-key[data-origin-page]::after {
+    content: attr(data-origin-page); position: absolute; right: 3px; top: 2px; font-size: .625rem;
+    color: #e1ccff; background: #271936; padding: 1px 2px;
+  }
   .fader-bank .wtitle small { margin-left: auto; color: var(--sub); }
   #deskFaderStrips {
     display: grid; grid-template-columns: repeat(9, minmax(40px, 1fr)); gap: 3px;
@@ -393,7 +400,12 @@
     </section>
     </main>
     <section class="window fader-bank" id="deskFaderBank" aria-labelledby="deskFaderTitle" hidden>
-      <div class="wtitle"><span id="deskFaderTitle">Playback Faders</span><small id="deskApcStatus">プレビュー</small></div>
+      <div class="wtitle"><span id="deskFaderTitle">Playback Faders</span>
+        <div class="desk-page-controls">
+          <button type="button" id="deskPrevPage" class="key" aria-label="前のフェーダーページ">‹</button>
+          <select id="deskPage" aria-label="フェーダーページ"></select>
+          <button type="button" id="deskNextPage" class="key" aria-label="次のフェーダーページ">›</button>
+        </div><small id="deskApcStatus">プレビュー</small></div>
       <div id="deskFaderStrips"></div>
     </section>
     <nav class="command-menu" aria-labelledby="commandTitle">
@@ -626,6 +638,7 @@
 <dialog class="workspace-dialog" id="playbackAssignmentsDialog" aria-labelledby="playbackAssignmentsTitle">
   <div class="wtitle"><span id="playbackAssignmentsTitle">PlayBack Options</span></div>
   <form class="monitor-body" id="playbackAssignmentsForm">
+    <strong id="playbackAssignmentsPage"></strong>
     <div id="playbackAssignmentRows"></div>
     <div class="monitor-controls">
       <button type="submit" class="key">割り当てを保存</button>
@@ -772,7 +785,7 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     if (!ready) return saveChain;
     meta.channel = state.channel; meta.outputId = state.outputId; meta.pen = state.pen;
     const id = meta.current;
-    const showData = { legends: state.legends.map(l => Object.assign({}, l)), patch: state.patch.map(fixture => ({...fixture})), mode: state.mode, layout: state.layout, savedLayout: state.savedLayout, playbackAssignments: state.playbackAssignments, faderLegends: state.faderLegends, cloud: state.cloud };
+    const showData = { legends: state.legends.map(l => Object.assign({}, l)), patch: state.patch.map(fixture => ({...fixture})), mode: state.mode, layout: state.layout, savedLayout: state.savedLayout, faderPages: state.faderPages, cloud: state.cloud };
     const metaCopy = JSON.parse(JSON.stringify(meta));
     saveChain = saveChain.then(() => kvSet("show:" + id, showData)).then(() => kvSet("meta", metaCopy));
     return saveChain;
@@ -800,7 +813,7 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     meta = m;
     const sh = await kvGet("show:" + meta.current);
     const ch = parseInt(meta.channel, 10);
-    state = { legends: normalizeLegends(sh && sh.legends), patch: normalizePatch(sh?.patch), mode: showMode(sh?.mode), layout: readLayout(sh?.layout, showMode(sh?.mode)), savedLayout: readSavedLayout(sh?.savedLayout), playbackAssignments: readPlaybackAssignments(sh?.playbackAssignments), faderLegends: readFaderLegends(sh?.faderLegends), cloud: sh?.cloud ?? null, channel: ch >= 1 && ch <= 16 ? ch : 1,
+    state = { legends: normalizeLegends(sh && sh.legends), patch: normalizePatch(sh?.patch), mode: showMode(sh?.mode), layout: readLayout(sh?.layout, showMode(sh?.mode)), savedLayout: readSavedLayout(sh?.savedLayout), faderPages: readFaderPages(sh?.faderPages, sh?.playbackAssignments, sh?.faderLegends), cloud: sh?.cloud ?? null, channel: ch >= 1 && ch <= 16 ? ch : 1,
               outputId: typeof meta.outputId === "string" ? meta.outputId : "all", pen: normalizePen(meta.pen) };
     ready = true;
     renderDesk(); refreshMidiUI();
@@ -1238,8 +1251,8 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
   });
 
   // ---------- Shows ----------
-  function showJSON(name, legends, patch, mode, layout, savedLayout = state.savedLayout, playbackAssignments = state.playbackAssignments, faderLegends = state.faderLegends) {
-    return JSON.stringify({ app: "1000T GO PAGE", format: 3, name: name || meta.names[meta.current], legends: legends || state.legends, patch: patch || state.patch, mode: showMode(mode ?? state.mode), layout: layout ?? state.layout, savedLayout, playbackAssignments, faderLegends });
+  function showJSON(name, legends, patch, mode, layout, savedLayout = state.savedLayout, faderPages = state.faderPages) {
+    return JSON.stringify({ app: "1000T GO PAGE", format: 3, name: name || meta.names[meta.current], legends: legends || state.legends, patch: patch || state.patch, mode: showMode(mode ?? state.mode), layout: layout ?? state.layout, savedLayout, faderPages });
   }
   const showsScrim = $("showsScrim"), showRows = $("showRows"), showNameInput = $("showNameInput"), showsMsg = $("showsMsg");
   let selShow = null;
@@ -1275,8 +1288,8 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     state.mode = showMode(sh?.mode);
     state.layout = readLayout(sh?.layout, state.mode);
     state.savedLayout = readSavedLayout(sh?.savedLayout);
-    state.playbackAssignments = readPlaybackAssignments(sh?.playbackAssignments);
-    state.faderLegends = readFaderLegends(sh?.faderLegends);
+    state.faderPages = readFaderPages(sh?.faderPages, sh?.playbackAssignments, sh?.faderLegends);
+    deskPageNumber = 1;
     legendMode = false;
     resetDeskFaders();
     state.cloud = sh?.cloud ?? null;
@@ -1291,11 +1304,11 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     let n = 2; while (names.has(base + " " + n)) n++;
     return base + " " + n;
   }
-  async function addShow(name, legends, patch, mode, cloud = null, layout, savedLayout, playbackAssignments, faderLegends) {
+  async function addShow(name, legends, patch, mode, cloud = null, layout, savedLayout, faderPages, playbackAssignments, faderLegends) {
     const id = newId();
     meta.order.push(id);
     meta.names[id] = uniqueName(name);
-    await kvSet("show:" + id, { legends: normalizeLegends(legends), patch: normalizePatch(patch), mode: showMode(mode), layout: readLayout(layout, showMode(mode)), savedLayout: readSavedLayout(savedLayout), playbackAssignments: readPlaybackAssignments(playbackAssignments), faderLegends: readFaderLegends(faderLegends), cloud });
+    await kvSet("show:" + id, { legends: normalizeLegends(legends), patch: normalizePatch(patch), mode: showMode(mode), layout: readLayout(layout, showMode(mode)), savedLayout: readSavedLayout(savedLayout), faderPages: readFaderPages(faderPages, playbackAssignments, faderLegends), cloud });
     await save();
     selShow = id; showNameInput.value = meta.names[id];
     drawShowRows();
@@ -1347,6 +1360,7 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
   function renderDesk() {
     const consoleMode = state.mode === "console";
     $("deskFaderBank").hidden = !consoleMode;
+    updateDeskPageControls();
     if (!consoleMode) releaseDeskFlashes();
     else deskFaders.forEach((_, slot) => renderDeskFader(slot));
     desk.parentElement.classList.toggle("with-faders", consoleMode);
@@ -1386,6 +1400,45 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     renderDesk();
     $(id).scrollIntoView({block: "nearest", inline: "nearest"});
   }
+  let deskPageNumber = 1;
+  const deskPageSelect = $("deskPage");
+  const emptyFaderPage = {assignments: readPlaybackAssignments(), legends: readFaderLegends()};
+  function readFaderPages(data, assignments, legends) {
+    const pages = {};
+    if (data && typeof data === "object" && !Array.isArray(data)) {
+      for (let page = 1; page <= PAGES; page++) {
+        const entry = data[page];
+        if (entry && typeof entry === "object") pages[page] = {
+          assignments: readPlaybackAssignments(entry.assignments),
+          legends: readFaderLegends(entry.legends),
+        };
+      }
+    } else if (Array.isArray(assignments) || Array.isArray(legends)) {
+      pages[1] = {assignments: readPlaybackAssignments(assignments), legends: readFaderLegends(legends)};
+    }
+    return pages;
+  }
+  function getFaderPage(page = deskPageNumber, create = false) {
+    if (state.faderPages?.[page]) return state.faderPages[page];
+    if (!create) return emptyFaderPage;
+    return state.faderPages[page] = {assignments: readPlaybackAssignments(), legends: readFaderLegends()};
+  }
+  function updateDeskPageControls() {
+    deskPageSelect.value = deskPageNumber;
+    $("deskPrevPage").disabled = deskPageNumber <= 1;
+    $("deskNextPage").disabled = deskPageNumber >= PAGES;
+  }
+  function changeDeskPage(page) {
+    if (!ready || !Number.isInteger(page) || page < 1 || page > PAGES) return;
+    deskPageNumber = page;
+    updateDeskPageControls();
+    releaseDeskFlashes();
+  }
+  for (let page = 1; page <= PAGES; page++) deskPageSelect.add(new Option("Page " + page, page));
+  deskPageSelect.addEventListener("change", () => changeDeskPage(Number(deskPageSelect.value)));
+  $("deskPrevPage").addEventListener("click", () => changeDeskPage(deskPageNumber - 1));
+  $("deskNextPage").addEventListener("click", () => changeDeskPage(deskPageNumber + 1));
+
   const deskFaders = [];
   for (let index = 1; index <= 9; index++) {
     const strip = document.createElement("div");
@@ -1416,17 +1469,27 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     input.setAttribute("aria-label", title.textContent + " プレビューレベル");
     const level = document.createElement("output");
     level.value = "0%";
-    input.addEventListener("input", () => renderDeskFader(slot));
+    input.addEventListener("input", () => setDeskFaderLevel(slot, Number(input.value)));
     strip.append(label, input, level);
-    deskFaders.push({strip, label, title, image, input, level, held: new Set()});
+    deskFaders.push({strip, label, title, image, input, level, held: new Set(), ownerPage: null});
     $("deskFaderStrips").append(strip);
+  }
+  function setDeskFaderLevel(slot, percentage) {
+    const fader = deskFaders[slot];
+    fader.input.value = percentage;
+    if (percentage === 0) fader.ownerPage = null;
+    else if (fader.ownerPage === null && getFaderPage().assignments[slot]) fader.ownerPage = deskPageNumber;
+    renderDeskFader(slot);
   }
   function renderDeskFader(slot) {
     const {strip, label, title, image, input, level, held} = deskFaders[slot];
     const flashed = held.size > 0;
-    const assignment = state.playbackAssignments?.[slot];
+    const ownerPage = deskFaders[slot].ownerPage;
+    const shownPage = legendMode ? deskPageNumber : ownerPage ?? deskPageNumber;
+    const {assignments, legends} = getFaderPage(shownPage);
+    const assignment = assignments[slot];
     label.classList.toggle("assigned", Boolean(assignment));
-    const saved = state.faderLegends?.[slot];
+    const saved = legends[slot];
     const legend = saved?.text || "PB " + String(slot + 1).padStart(2, "0");
     title.textContent = legend;
     title.hidden = Boolean(saved?.img);
@@ -1434,6 +1497,10 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     if (saved?.img && image.getAttribute("src") !== saved.img) image.src = saved.img;
     else if (!saved?.img && image.hasAttribute("src")) image.removeAttribute("src");
     label.classList.toggle("has-picture", Boolean(saved?.img));
+    const heldPage = shownPage !== deskPageNumber;
+    label.classList.toggle("held-page", heldPage);
+    if (heldPage) label.dataset.originPage = "P" + shownPage;
+    else delete label.dataset.originPage;
     label.title = assignment ? "Page " + assignment.page + " · PB " + assignment.playback : "未割り当て";
     label.setAttribute("aria-label", legend + " · フェーダー " + (slot + 1) + " · " + (legendMode && canEditDeskLegends() ? "Set Legend" : "Playback View"));
     strip.classList.toggle("selected", flashed);
@@ -1445,14 +1512,16 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
   let playbackViewSlot = null;
   function renderPlaybackView(slot) {
     const {title, level} = deskFaders[slot];
-    const assignment = state.playbackAssignments?.[slot];
-    const picture = state.faderLegends?.[slot]?.img;
+    const page = deskFaders[slot].ownerPage ?? deskPageNumber;
+    const {assignments, legends} = getFaderPage(page);
+    const assignment = assignments[slot];
+    const picture = legends[slot]?.img;
     const image = $("playbackViewPicture");
     image.hidden = !picture;
     if (picture && image.getAttribute("src") !== picture) image.src = picture;
     else if (!picture) image.removeAttribute("src");
     $("playbackViewLegend").textContent = title.textContent;
-    $("playbackViewFader").textContent = String(slot + 1);
+    $("playbackViewFader").textContent = "Page " + page + " · Fader " + (slot + 1);
     $("playbackViewAssignment").textContent = assignment ? "Page " + assignment.page + " · PB " + assignment.playback : "未割り当て";
     $("playbackViewLevel").textContent = level.value;
   }
@@ -1478,7 +1547,8 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     });
   }
   function resetDeskFaders() {
-    for (const {input} of deskFaders) input.value = 0;
+    for (const fader of deskFaders) { fader.input.value = 0; fader.ownerPage = null; }
+    updateDeskPageControls();
     releaseDeskFlashes();
   }
   window.addEventListener("blur", () => releaseDeskFlashes());
@@ -1513,16 +1583,17 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
   $("btnPlaybackOptions").addEventListener("click", () => {
     if (!ready) return;
     assignmentInputs.forEach(({page, playback}, index) => {
-      const saved = state.playbackAssignments[index];
-      page.value = saved?.page ?? (current || 1);
+      const saved = getFaderPage().assignments[index];
+      page.value = saved?.page ?? deskPageNumber;
       playback.value = saved?.playback ?? "";
     });
+    $("playbackAssignmentsPage").textContent = "フェーダーページ " + deskPageNumber;
     assignmentDialog.showModal();
   });
   $("closePlaybackAssignments").addEventListener("click", () => assignmentDialog.close());
   $("playbackAssignmentsForm").addEventListener("submit", event => {
     event.preventDefault();
-    state.playbackAssignments = readPlaybackAssignments(assignmentInputs.map(({page, playback}) =>
+    getFaderPage(deskPageNumber, true).assignments = readPlaybackAssignments(assignmentInputs.map(({page, playback}) =>
       playback.value ? {page: page.valueAsNumber, playback: Number(playback.value)} : null));
     deskFaders.forEach((_, slot) => renderDeskFader(slot));
     save();
@@ -1545,7 +1616,7 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
   function canEditDeskLegends() { return ready && state.mode === "console"; }
   function openFaderLegend(slot) {
     faderLegendSlot = slot;
-    work = {...state.faderLegends[slot]};
+    work = {...getFaderPage().legends[slot]};
     $("faderLegendTitle").textContent = "Set Legend · Fader " + (slot + 1);
     openPicture();
   }
@@ -1560,7 +1631,7 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
   }
   function saveFaderLegend() {
     if (faderLegendSlot === null || !canEditDeskLegends()) return;
-    state.faderLegends[faderLegendSlot] = {text: work.text, img: work.img};
+    getFaderPage(deskPageNumber, true).legends[faderLegendSlot] = {text: work.text, img: work.img};
     renderDeskFader(faderLegendSlot);
     save();
     closeFaderLegend();
@@ -1604,10 +1675,8 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     }
     const fader = readApcPhysicalFader(data);
     if (!fader) return;
-    const {input} = deskFaders[fader.slot];
     const percentage = Math.round(fader.level * 100 / 127);
-    input.value = percentage;
-    renderDeskFader(fader.slot);
+    setDeskFaderLevel(fader.slot, percentage);
     $("deskApcStatus").textContent = "APC · " + String(fader.slot + 1).padStart(2, "0") + " · " + percentage + "%";
   }
   function updateDeskApcHeader() {
@@ -1852,8 +1921,8 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
   $("skCopy").addEventListener("click", async () => {
     if (!selShow) return;
     if (selShow === meta.current) await save();
-    const sh = selShow === meta.current ? { legends: state.legends, patch: state.patch, mode: state.mode, layout: state.layout, savedLayout: state.savedLayout, playbackAssignments: state.playbackAssignments, faderLegends: state.faderLegends } : await kvGet("show:" + selShow);
-    await addShow(meta.names[selShow] + " copy", sh?.legends, sh?.patch, sh?.mode, null, sh?.layout, sh?.savedLayout, sh?.playbackAssignments, sh?.faderLegends);
+    const sh = selShow === meta.current ? { legends: state.legends, patch: state.patch, mode: state.mode, layout: state.layout, savedLayout: state.savedLayout, faderPages: state.faderPages } : await kvGet("show:" + selShow);
+    await addShow(meta.names[selShow] + " copy", sh?.legends, sh?.patch, sh?.mode, null, sh?.layout, sh?.savedLayout, sh?.faderPages, sh?.playbackAssignments, sh?.faderLegends);
     showsMsg.textContent = "COPIED";
   });
   $("skExport").addEventListener("click", async () => {
@@ -1861,7 +1930,7 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     if (selShow === meta.current) await save();
     const sh = await kvGet("show:" + selShow);
     const name = meta.names[selShow];
-    const blob = new Blob([showJSON(name, normalizeLegends(sh?.legends), normalizePatch(sh?.patch), showMode(sh?.mode), readLayout(sh?.layout, showMode(sh?.mode)), readSavedLayout(sh?.savedLayout), readPlaybackAssignments(sh?.playbackAssignments), readFaderLegends(sh?.faderLegends))], { type: "application/json" });
+    const blob = new Blob([showJSON(name, normalizeLegends(sh?.legends), normalizePatch(sh?.patch), showMode(sh?.mode), readLayout(sh?.layout, showMode(sh?.mode)), readSavedLayout(sh?.savedLayout), readFaderPages(sh?.faderPages, sh?.playbackAssignments, sh?.faderLegends))], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = name.replace(/[\\/:*?"<>|]+/g, "_") + "_1000tGoPage.json";
@@ -1879,7 +1948,7 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
         const d = JSON.parse(rd.result);
         if (!d || !Array.isArray(d.legends)) throw new Error("bad");
         const name = (typeof d.name === "string" && d.name) || f.name.replace(/(_1000tGoPage)?\.json$/i, "");
-        await addShow(name, d.legends, d.patch, d.mode, null, d.layout, d.savedLayout, d.playbackAssignments, d.faderLegends);
+        await addShow(name, d.legends, d.patch, d.mode, null, d.layout, d.savedLayout, d.faderPages, d.playbackAssignments, d.faderLegends);
         showsMsg.textContent = "IMPORTED — press Load to use it";
       } catch (x) { showsMsg.textContent = "INVALID FILE"; }
     };
@@ -1909,8 +1978,8 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
           state.mode = showMode(sh?.mode);
           state.layout = readLayout(sh?.layout, state.mode);
           state.savedLayout = readSavedLayout(sh?.savedLayout);
-          state.playbackAssignments = readPlaybackAssignments(sh?.playbackAssignments);
-          state.faderLegends = readFaderLegends(sh?.faderLegends);
+          state.faderPages = readFaderPages(sh?.faderPages, sh?.playbackAssignments, sh?.faderLegends);
+          deskPageNumber = 1;
           legendMode = false;
           resetDeskFaders();
           state.cloud = sh?.cloud ?? null;
@@ -2106,7 +2175,7 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     if (!id) { showsMsg.textContent = "クラウドのショーを選んでください。"; return; }
     void runCloud(async user => {
       const {show, revision} = await cloudRequest(user, "/shows/" + id);
-      const local = await addShow(show.name, show.legends, show.patch, show.mode, {id, owner: user.uid, revision}, show.layout, show.savedLayout, show.playbackAssignments, show.faderLegends);
+      const local = await addShow(show.name, show.legends, show.patch, show.mode, {id, owner: user.uid, revision}, show.layout, show.savedLayout, show.faderPages, show.playbackAssignments, show.faderLegends);
       await loadShow(local);
       closeShows();
     });
