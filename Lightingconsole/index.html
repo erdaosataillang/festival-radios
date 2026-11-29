@@ -318,6 +318,12 @@
     margin-right: 4px; border-radius: 50%; background: #9daecc;
   }
   .desk-fader .grey-key.on { background: linear-gradient(#e1e5ec, #9eafca); color: #172031; }
+  .command-letter {
+    position: absolute; inset: 5px auto auto 6px;
+    color: currentColor; opacity: .38;
+    font: 700 .625rem/1 ui-monospace, monospace;
+    pointer-events: none;
+  }
 </style>
 </head>
 <body>
@@ -385,29 +391,29 @@
       <div class="command-body">
         <urakata-account style="align-self:end"></urakata-account>
         <div class="command-keys" id="mainMenu">
-          <button type="button" class="key" disabled>Edit Times</button>
-          <button type="button" class="key" id="btnPlaybackOptions" aria-haspopup="dialog">PlayBack Options</button>
-          <button type="button" class="key" id="btnLegend" aria-pressed="false">Set Legend</button>
-          <button type="button" class="key" id="btnShapes">Shapes And Effects</button>
-          <button type="button" class="key" id="btnWorkspaceMenu" aria-controls="workspaceMenu">Open WorkSpace Window</button>
-          <button type="button" class="key" id="btnOtherMenu" aria-controls="otherMenu">Open Other Menu</button>
-          <button type="button" class="key" id="btnSetup">Settings</button>
+          <button type="button" class="key" disabled><span class="command-letter" aria-hidden="true">A</span>Edit Times</button>
+          <button type="button" class="key" id="btnPlaybackOptions" aria-haspopup="dialog"><span class="command-letter" aria-hidden="true">B</span>PlayBack Options</button>
+          <button type="button" class="key" id="btnLegend" aria-pressed="false"><span class="command-letter" aria-hidden="true">C</span>Set Legend</button>
+          <button type="button" class="key" id="btnShapes"><span class="command-letter" aria-hidden="true">D</span>Shapes And Effects</button>
+          <button type="button" class="key" id="btnWorkspaceMenu" aria-controls="workspaceMenu"><span class="command-letter" aria-hidden="true">E</span>Open WorkSpace Window</button>
+          <button type="button" class="key" id="btnOtherMenu" aria-controls="otherMenu"><span class="command-letter" aria-hidden="true">F</span>Open Other Menu</button>
+          <button type="button" class="key" id="btnSetup"><span class="command-letter" aria-hidden="true">G</span>Settings</button>
         </div>
         <div class="command-keys" id="workspaceMenu" hidden>
-          <button type="button" class="key" id="workspaceFixture" aria-pressed="false" aria-controls="fixtureWindow">Fixture</button>
-          <button type="button" class="key on" id="workspaceGo" aria-pressed="true" aria-controls="goWorkspace">Go Page</button>
-          <button type="button" class="key" id="workspaceMonitor" aria-pressed="false" aria-controls="monitorWindow">MIDI Monitor</button>
-          <button type="button" class="key" id="btnPatch" aria-pressed="false" aria-controls="patchWindow">Patch</button>
-          <button type="button" class="key" id="workspaceStudio" aria-pressed="false" aria-controls="studioWorkspace">Playback Studio</button>
-          <button type="button" class="key" id="workspacePreset" aria-haspopup="dialog">WorkSpace</button>
-          <button type="button" class="key" data-menu-back>Back</button>
+          <button type="button" class="key" id="workspaceFixture" aria-pressed="false" aria-controls="fixtureWindow"><span class="command-letter" aria-hidden="true">A</span>Fixture</button>
+          <button type="button" class="key on" id="workspaceGo" aria-pressed="true" aria-controls="goWorkspace"><span class="command-letter" aria-hidden="true">B</span>Go Page</button>
+          <button type="button" class="key" id="workspaceMonitor" aria-pressed="false" aria-controls="monitorWindow"><span class="command-letter" aria-hidden="true">C</span>MIDI Monitor</button>
+          <button type="button" class="key" id="btnPatch" aria-pressed="false" aria-controls="patchWindow"><span class="command-letter" aria-hidden="true">D</span>Patch</button>
+          <button type="button" class="key" id="workspaceStudio" aria-pressed="false" aria-controls="studioWorkspace"><span class="command-letter" aria-hidden="true">E</span>Playback Studio</button>
+          <button type="button" class="key" id="workspacePreset" aria-haspopup="dialog"><span class="command-letter" aria-hidden="true">F</span>WorkSpace</button>
+          <button type="button" class="key" data-menu-back><span class="command-letter" aria-hidden="true">G</span>Back</button>
         </div>
         <div class="command-keys" id="otherMenu" hidden>
-          <button type="button" class="key" id="btnShows">Shows</button>
-          <button type="button" class="key" id="btnMonitor" aria-controls="monitorWindow">MIDI Monitor</button>
-          <button type="button" class="key" id="btnPrevPage" disabled>Previous Page</button>
-          <button type="button" class="key" id="btnNextPage">Next Page</button>
-          <button type="button" class="key" data-menu-back>Back</button>
+          <button type="button" class="key" id="btnShows"><span class="command-letter" aria-hidden="true">A</span>Shows</button>
+          <button type="button" class="key" id="btnMonitor" aria-controls="monitorWindow"><span class="command-letter" aria-hidden="true">B</span>MIDI Monitor</button>
+          <button type="button" class="key" id="btnPrevPage" disabled><span class="command-letter" aria-hidden="true">C</span>Previous Page</button>
+          <button type="button" class="key" id="btnNextPage"><span class="command-letter" aria-hidden="true">D</span>Next Page</button>
+          <button type="button" class="key" data-menu-back><span class="command-letter" aria-hidden="true">E</span>Back</button>
         </div>
         <div class="command-status">
           <div class="status-page"><span>PB PAGE</span><strong id="curNum">--</strong><img id="curPic" alt=""></div>
