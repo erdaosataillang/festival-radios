@@ -309,6 +309,13 @@
     min-height: 0; background: #22252a; border: 1px solid #454a54; border-radius: 3px;
     padding: 3px; font-size: .75rem; font-variant-numeric: tabular-nums;
   }
+  .desk-fader { grid-template-columns: minmax(0, 1fr) 5px; column-gap: 3px; }
+  .desk-fader > :not(.desk-fader-meter) { grid-column: 1; }
+  .desk-fader-meter {
+    position: relative; grid-column: 2; grid-row: 1 / -1; align-self: stretch;
+    width: 100%; min-height: 0; overflow: hidden; border-radius: 2px; background: #121925;
+  }
+  .desk-fader-meter-fill { position: absolute; inset: auto 0 0; height: 0; background: #619cf5; }
   .desk-fader input {
     writing-mode: vertical-lr; direction: rtl; min-height: 0; height: 100%; width: 32px;
     margin: 0; accent-color: #a8c2f5; touch-action: none;
@@ -1476,8 +1483,14 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     const level = document.createElement("output");
     level.value = "0%";
     input.addEventListener("input", () => setDeskFaderLevel(slot, Number(input.value)));
-    strip.append(label, input, level);
-    deskFaders.push({strip, label, title, image, input, level, held: new Set(), ownerPage: null});
+    const meter = document.createElement("div");
+    meter.className = "desk-fader-meter";
+    meter.setAttribute("aria-hidden", "true");
+    const meterFill = document.createElement("div");
+    meterFill.className = "desk-fader-meter-fill";
+    meter.append(meterFill);
+    strip.append(label, input, level, meter);
+    deskFaders.push({strip, label, title, image, input, level, meterFill, held: new Set(), ownerPage: null});
     $("deskFaderStrips").append(strip);
   }
   function setDeskFaderLevel(slot, percentage) {
@@ -1488,7 +1501,7 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     renderDeskFader(slot);
   }
   function renderDeskFader(slot) {
-    const {strip, label, title, image, input, level, held} = deskFaders[slot];
+    const {strip, label, title, image, input, level, meterFill, held} = deskFaders[slot];
     const flashed = held.size > 0;
     const ownerPage = deskFaders[slot].ownerPage;
     const shownPage = legendMode ? deskPageNumber : ownerPage ?? deskPageNumber;
@@ -1511,7 +1524,9 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     label.setAttribute("aria-label", legend + " · フェーダー " + (slot + 1) + " · " + (legendMode && canEditDeskLegends() ? "Set Legend" : "Playback View"));
     strip.classList.toggle("selected", flashed);
     label.classList.toggle("on", flashed);
-    level.value = input.value + "%" + (flashed ? " · Flash" : "");
+    const percentage = input.value + "%";
+    meterFill.style.height = percentage;
+    level.value = percentage + (flashed ? " · Flash" : "");
     if (playbackView.open && playbackViewSlot === slot) renderPlaybackView(slot);
   }
   const playbackView = $("playbackView");
