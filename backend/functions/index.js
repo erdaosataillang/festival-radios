@@ -96,11 +96,14 @@ exports.lightingShowApi = onRequest({
        layout.some(pane => !pane || !paneIds.has(pane.id) || typeof pane.wide !== 'boolean' ||
          (pane.cols !== undefined && (!Number.isInteger(pane.cols) || pane.cols < 3 || pane.cols > 12)) ||
          (pane.rows !== undefined && (!Number.isInteger(pane.rows) || pane.rows < 2 || pane.rows > 16)) ||
+         ((pane.x !== undefined || pane.y !== undefined) &&
+           (!Number.isInteger(pane.x) || pane.x < 0 || !Number.isInteger(pane.y) || pane.y < 0 ||
+             !Number.isInteger(pane.cols) || !Number.isInteger(pane.rows) || pane.x + pane.cols > 12 || pane.y + pane.rows > 16)) ||
          (pane.buttonSize !== undefined && !['small', 'medium', 'large'].includes(pane.buttonSize))) ||
        new Set(layout.map(pane => pane.id)).size !== layout.length) {
     fail(400, 'ワークスペースの配置を確認してください。');
    }
-   return layout.map(({id, wide, cols, rows, buttonSize}) => ({id, wide, cols, rows, buttonSize}));
+   return layout.map(({id, wide, cols, rows, x, y, buttonSize}) => ({id, wide, cols, rows, x, y, buttonSize}));
   }
   function cleanAssignments(assignments) {
    if (assignments === undefined) return undefined;

@@ -258,13 +258,15 @@
   #patchStatus { min-height: 1.3em; color: var(--accent); }
   .command-keys { display: flex; flex-direction: column; gap: 4px; }
   .workspace-desk {
-    display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr);
-    min-width: 0; min-height: 0; column-gap: 5px; overflow: clip;
+    position: relative; isolation: isolate; min-width: 0; min-height: 0; overflow: clip;
   }
-  .workspace-desk > .window { min-width: 0; min-height: 0; margin-bottom: 4px; }
-  .workspace-desk > .window { grid-column: span var(--pane-cols, 6); grid-row: span var(--pane-rows, 4); }
-  #workspaceEmpty { grid-column: 1 / -1; grid-row: span 4; }
-  .pane-actions [data-pane-action="resize"] { touch-action: none; cursor: nwse-resize; }
+  .workspace-desk > .window, #paneOutline {
+    position: absolute; left: var(--pane-left); top: var(--pane-top);
+    width: var(--pane-width); height: var(--pane-height); min-width: 0; min-height: 0;
+  }
+  .workspace-desk > .window { box-shadow: 0 0 0 1px #141418, 0 4px 12px #0007; }
+  #workspaceEmpty { position: absolute; inset: 0; }
+  .pane-actions [data-pane-action="resize"] { cursor: pointer; }
   .pane-actions button { flex: none; }
   #fixtureTiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(105px, 1fr)); gap: 5px; }
   #fixtureTiles .key { height: auto; min-height: 48px; padding: 5px; overflow-wrap: anywhere; }
@@ -278,9 +280,6 @@
   .pane-actions { display: flex; gap: 3px; margin-left: auto; }
   .pane-actions button { height: 31px; min-width: 31px; padding: 0 6px; font-size: .75rem; }
   #workspaceEmpty { display: grid; place-items: center; color: var(--sub); border: 1px solid var(--border); }
-  @media (max-width: 640px) and (orientation: portrait) {
-    .workspace-desk > .window { grid-column: 1 / -1; }
-  }
   .workspace { grid-template-rows: minmax(0, 1fr); }
   .workspace.with-faders {
     --bank-height: clamp(175px, 30dvh, 252px);
@@ -402,10 +401,53 @@
     display: block; padding-inline: 2%; max-width: 100%; overflow: hidden;
     text-overflow: ellipsis; white-space: nowrap; font-size: min(55cqb, 22cqi, 16px);
   }
+  #paneGeometry {
+    position: fixed; inset: auto; margin: 0; max-width: none; max-height: none;
+    padding: 0; border: 0; color: var(--text); overflow: clip;
+    background-color: #161c2b55;
+    background-image: linear-gradient(to right, #8aafe65c 1px, transparent 1px),
+      linear-gradient(to bottom, #8aafe65c 1px, transparent 1px);
+    background-size: calc(100% / var(--desk-columns)) calc(100% / var(--desk-rows));
+  }
+  #paneGeometry::backdrop { background: #0006; }
+  #paneOutline { border: 2px solid #86b2ef; background: #5690e329; touch-action: none; cursor: move; }
+  #paneOutline[data-corner] { border-color: #ffa75b; }
+  .pane-corner { position: absolute; width: 36px; height: 36px; padding: 0; cursor: nwse-resize; touch-action: none; }
+  #paneStart { top: 0; left: 0; }
+  #paneEnd { bottom: 0; right: 0; }
+  .geometry-toolbar {
+    position: absolute; top: 4px; right: 4px; display: flex; align-items: center; gap: 4px;
+    max-width: calc(100% - 8px); padding: 3px; background: #212936; border: 1px solid #687c9e;
+  }
+  .geometry-toolbar .key { height: 34px; padding: 0 7px; }
+  #paneGeometryHelp { font-size: .75rem; padding-inline: 3px; }
+  #startup {
+    position: fixed; inset: 0; z-index: 100; display: grid; place-items: center;
+    color: #eaf2ff; background: radial-gradient(ellipse at 50% 56%, #1c3656, #111a2a 42%, #080b12 78%);
+  }
+  .startup-content { width: min(76vw, 420px); text-align: center; }
+  .startup-brand { font: 700 clamp(1.6rem, 6vw, 3.2rem)/1.1 system-ui, sans-serif; letter-spacing: .035em; margin: 0; }
+  .startup-model { margin: 10px 0 25px; color: #aac0de; font-size: .8rem; letter-spacing: .16em; }
+  .startup-progress { height: 3px; overflow: hidden; background: #31445e; }
+  .startup-progress::before {
+    content: ""; display: block; width: 36%; height: 100%; background: #6faeff;
+    animation: startup-progress 1.2s ease-in-out infinite alternate;
+  }
+  @keyframes startup-progress { from { transform: translateX(-100%); } to { transform: translateX(280%); } }
+  @media (prefers-reduced-motion: reduce) { .startup-progress::before { animation: none; } }
 </style>
 </head>
 <body>
-<div id="app">
+<noscript><style>#startup { display: none; }</style></noscript>
+<div id="startup" role="status" aria-label="Lightingconsole を読み込み中">
+  <div class="startup-content">
+    <p class="startup-brand">Lightingconsole</p>
+    <p class="startup-model">CODE MINI 1000T PRO</p>
+    <div class="startup-progress" aria-hidden="true"></div>
+    <p id="startupError" hidden>読み込みに失敗しました。ページを再読み込みしてください。</p>
+  </div>
+</div>
+<div id="app" aria-busy="true" inert>
   <div class="workspace">
     <main class="workspace-desk" aria-label="ワークスペース">
       <div id="workspaceEmpty" hidden><button type="button" class="key" id="emptyOpenWorkspace">Open WorkSpace Window</button></div>
@@ -692,6 +734,17 @@
 
 
 
+<dialog id="paneGeometry" aria-label="ウィンドウのサイズと位置を変更">
+  <div id="paneOutline">
+    <button type="button" class="key pane-corner" id="paneStart" aria-label="左上の角を調整">↖</button>
+    <button type="button" class="key pane-corner" id="paneEnd" aria-label="右下の角を調整">↘</button>
+  </div>
+  <div class="geometry-toolbar">
+    <span id="paneGeometryHelp" role="status">角をドラッグしてサイズ変更</span>
+    <button type="button" class="key" id="paneGeometryApply" autofocus>OK</button>
+    <button type="button" class="key" id="paneGeometryCancel">キャンセル</button>
+  </div>
+</dialog>
 <dialog class="workspace-dialog" id="paneSettings" aria-labelledby="paneSettingsTitle">
   <div class="wtitle"><span id="paneSettingsTitle">ウィンドウ設定</span></div>
   <form method="dialog" class="monitor-body">
@@ -746,6 +799,7 @@
 </dialog>
 
 <script type="module">
+  import { adjustPane, deskColumns, deskRows, fitPane, newPane, placeLegacyPanes } from "./workspace-layout.mjs?v=1";
   import { observeButtonGrid } from "./fit-buttons.mjs?v=fit-1";
 import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./protocol.mjs?v=apc-softkeys-1";
 (() => {
@@ -1442,29 +1496,37 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
   const desk = document.querySelector(".workspace-desk");
   const paneButtonSizes = ["small", "medium", "large"];
   function readLayout(layout, mode) {
-    if (!Array.isArray(layout)) return [{id: mode === "console" ? "studioWorkspace" : "goWorkspace", wide: false}];
+    if (!Array.isArray(layout)) return [newPane(mode === "console" ? "studioWorkspace" : "goWorkspace", 0)];
     const seen = new Set();
-    return layout.filter(item => {
+    const items = layout.filter(item => {
       if (!item || !Object.hasOwn(panes, item.id) || seen.has(item.id)) return false;
       seen.add(item.id);
       return true;
-    }).map(({id, wide, cols, rows, buttonSize}) => ({
-      id, wide: wide === true,
-      ...(Number.isInteger(cols) && cols >= 3 && cols <= 12 ? {cols} : {}),
-      ...(Number.isInteger(rows) && rows >= 2 && rows <= 16 ? {rows} : {}),
+    }).map(({id, wide, cols, rows, x, y, buttonSize}) => ({
+      id, wide, cols, rows, x, y,
       ...(paneButtonSizes.includes(buttonSize) ? {buttonSize} : {}),
     }));
+    const legacy = placeLegacyPanes(items);
+    return items.map((item, index) => fitPane(Number.isInteger(item.x) && Number.isInteger(item.y) ? item : legacy[index]));
   }
   function readSavedLayout(layout) {
     return Array.isArray(layout) ? readLayout(layout) : null;
   }
-  function paneSize(item) {
-    const single = state.layout.length === 1;
-    return {cols: item.cols ?? (item.wide || single ? 12 : 6), rows: item.rows ?? (single ? 8 : 4)};
+  function applyPaneGeometry(pane, {x, y, cols, rows}) {
+    pane.style.setProperty("--pane-left", x / deskColumns * 100 + "%");
+    pane.style.setProperty("--pane-top", y / deskRows * 100 + "%");
+    pane.style.setProperty("--pane-width", cols / deskColumns * 100 + "%");
+    pane.style.setProperty("--pane-height", rows / deskRows * 100 + "%");
   }
-  function applyPaneSize(pane, {cols, rows}) {
-    pane.style.setProperty("--pane-cols", cols);
-    pane.style.setProperty("--pane-rows", rows);
+  function renderPaneLayers() {
+    for (const [index, item] of state.layout.entries()) $(item.id).style.zIndex = index + 1;
+  }
+  function raisePane(id) {
+    const item = state.layout.find(pane => pane.id === id);
+    if (!item || state.layout.at(-1) === item) return;
+    state.layout = [...state.layout.filter(pane => pane !== item), item];
+    renderPaneLayers();
+    save();
   }
   function renderDesk() {
     const consoleMode = state.mode === "console";
@@ -1476,13 +1538,13 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     updateDeskApcHeader();
     updatePreset("");
     $("workspaceEmpty").hidden = state.layout.length !== 0;
+    renderPaneLayers();
     for (const [id, key] of Object.entries(panes)) {
       const index = state.layout.findIndex(item => item.id === id);
       const pane = $(id);
       pane.hidden = index < 0;
-      pane.style.order = index;
       const item = state.layout[index];
-      if (item) applyPaneSize(pane, paneSize(item));
+      if (item) applyPaneGeometry(pane, item);
       if (item?.buttonSize) pane.dataset.buttonSize = item.buttonSize;
       else delete pane.dataset.buttonSize;
       $(key).classList.toggle("on", !pane.hidden);
@@ -1507,8 +1569,10 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
   function openPane(id) {
     if (!ready) return;
     if (!state.layout.some(item => item.id === id)) {
-      state.layout = [...state.layout, {id, wide: false}];
+      state.layout = [...state.layout, newPane(id, state.layout.length)];
       save();
+    } else {
+      raisePane(id);
     }
     renderDesk();
   }
@@ -1847,78 +1911,110 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     paneSettings.close();
   });
   $("paneCancel").addEventListener("click", () => paneSettings.close());
-  function bindPaneMove(title, id) {
+  function bindPaneDrag(handle, action, start, update, end, enabled = () => true) {
     let drag = null;
-    title.addEventListener("pointerdown", event => {
-      if (!event.isPrimary || event.button !== 0 || event.target.closest("button")) return;
-      drag = {pointer: event.pointerId, x: event.clientX, y: event.clientY};
-      title.setPointerCapture(event.pointerId);
+    handle.addEventListener("pointerdown", event => {
+      if (drag || !event.isPrimary || event.button !== 0 || !enabled(event)) return;
+      event.stopPropagation();
+      const pane = start();
+      if (!pane) return;
+      drag = {pointer: event.pointerId, x: event.clientX, y: event.clientY, pane, next: pane};
+      handle.setPointerCapture(event.pointerId);
     });
-    title.addEventListener("pointerup", event => {
+    function move(event) {
       if (drag?.pointer !== event.pointerId) return;
-      const distance = Math.hypot(event.clientX - drag.x, event.clientY - drag.y);
-      drag = null;
-      if (distance < 8) return;
-      const target = document.elementFromPoint(event.clientX, event.clientY)?.closest(".workspace-desk > .window");
-      if (!target || target.id === id) return;
-      const layout = [...state.layout];
-      const from = layout.findIndex(item => item.id === id);
-      const to = layout.findIndex(item => item.id === target.id);
-      if (from < 0 || to < 0) return;
-      const [item] = layout.splice(from, 1);
-      layout.splice(to, 0, item);
-      commitLayout(layout);
-    });
-    title.addEventListener("lostpointercapture", () => { drag = null; });
-  }
-  function bindPaneResize(button, id) {
-    const pane = $(id);
-    let drag = null;
-    button.addEventListener("pointerdown", event => {
-      if (!event.isPrimary || event.button !== 0) return;
-      const item = state.layout.find(item => item.id === id);
-      if (!item) return;
-      const size = paneSize(item);
-      const gridStyle = getComputedStyle(desk);
-      const gap = parseFloat(gridStyle.columnGap) || 0;
-      const rowHeight = parseFloat(gridStyle.gridTemplateRows) || 1;
-      drag = {
-        pointer: event.pointerId, x: event.clientX, y: event.clientY, size, next: size,
-        colStep: (desk.clientWidth + gap) / 12,
-        rowStep: Math.max(1, rowHeight),
-      };
-      button.setPointerCapture(event.pointerId);
-    });
-    button.addEventListener("pointermove", event => {
-      if (drag?.pointer !== event.pointerId) return;
-      const clamp = (number, min, max) => Math.max(min, Math.min(max, number));
-      drag.next = {
-        cols: clamp(drag.size.cols + Math.round((event.clientX - drag.x) / drag.colStep), 3, 12),
-        rows: clamp(drag.size.rows + Math.round((event.clientY - drag.y) / drag.rowStep), 2, 16),
-      };
-      applyPaneSize(pane, drag.next);
-    });
-    function end(event, commit) {
-      if (drag?.pointer !== event.pointerId) return;
-      const {size, next} = drag;
-      drag = null;
-      if (commit && (next.cols !== size.cols || next.rows !== size.rows)) {
-        commitLayout(state.layout.map(item => item.id === id ? {...item, ...next, wide: next.cols === 12} : item));
-      } else {
-        applyPaneSize(pane, size);
-      }
+      const dx = Math.round((event.clientX - drag.x) / desk.clientWidth * deskColumns);
+      const dy = Math.round((event.clientY - drag.y) / desk.clientHeight * deskRows);
+      drag.next = adjustPane(drag.pane, action, dx, dy);
+      update(drag.next);
     }
-    button.addEventListener("pointerup", event => end(event, true));
-    button.addEventListener("pointercancel", event => end(event, false));
-    button.addEventListener("lostpointercapture", event => end(event, false));
-    button.addEventListener("click", event => { if (event.detail === 0) showPaneSettings(id); });
+    handle.addEventListener("pointermove", move);
+    function finish(event, commit) {
+      if (drag?.pointer !== event.pointerId) return;
+      if (commit) move(event);
+      const {pane, next, x, y} = drag;
+      drag = null;
+      end(commit ? next : pane, commit && Math.hypot(event.clientX - x, event.clientY - y) >= 6);
+    }
+    handle.addEventListener("pointerup", event => finish(event, true));
+    handle.addEventListener("pointercancel", event => finish(event, false));
+    handle.addEventListener("lostpointercapture", event => finish(event, false));
   }
+  function storePaneGeometry(item) {
+    const current = state.layout.find(pane => pane.id === item.id);
+    if (!current || ["x", "y", "cols", "rows"].every(key => current[key] === item[key])) return;
+    commitLayout(state.layout.map(pane => pane.id === item.id ? item : pane));
+  }
+
+  const paneGeometry = $("paneGeometry");
+  const paneOutline = $("paneOutline");
+  let geometryDraft = null;
+  function placeGeometryDialog() {
+    const bounds = desk.getBoundingClientRect();
+    Object.assign(paneGeometry.style, {left: bounds.left + "px", top: bounds.top + "px",
+      width: bounds.width + "px", height: bounds.height + "px"});
+  }
+  new ResizeObserver(() => { if (paneGeometry.open) placeGeometryDialog(); }).observe(desk);
+  paneGeometry.style.setProperty("--desk-columns", deskColumns);
+  paneGeometry.style.setProperty("--desk-rows", deskRows);
+  function previewGeometry(item) {
+    geometryDraft = item;
+    applyPaneGeometry(paneOutline, item);
+  }
+  function setGeometryCorner(action) {
+    if (action) paneOutline.dataset.corner = action;
+    else delete paneOutline.dataset.corner;
+    $("paneGeometryHelp").textContent = action ? "反対側の角をタップ" : "角でサイズ変更・内側で移動";
+  }
+  function showPaneGeometry(id) {
+    const item = state.layout.find(pane => pane.id === id);
+    if (!item) return;
+    raisePane(id);
+    previewGeometry(item);
+    setGeometryCorner();
+    placeGeometryDialog();
+    paneGeometry.showModal();
+  }
+  $("paneGeometryApply").addEventListener("click", () => {
+    const item = geometryDraft;
+    paneGeometry.close();
+    if (item) storePaneGeometry(item);
+  });
+  $("paneGeometryCancel").addEventListener("click", () => paneGeometry.close());
+  for (const [handle, action] of [[paneOutline, "move"], [$("paneStart"), "start"], [$("paneEnd"), "end"]]) {
+    bindPaneDrag(handle, action, () => geometryDraft, previewGeometry, (item, dragged) => {
+      previewGeometry(item);
+      if (dragged) setGeometryCorner();
+      else if (action !== "move") setGeometryCorner(action);
+    }, () => action !== "move" || !paneOutline.dataset.corner);
+    handle.addEventListener("keydown", event => {
+      const delta = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[event.key];
+      if (!delta || !geometryDraft || event.target !== handle) return;
+      event.preventDefault();
+      previewGeometry(adjustPane(geometryDraft, action, ...delta));
+    });
+  }
+  paneGeometry.addEventListener("click", event => {
+    const corner = paneOutline.dataset.corner;
+    if (!corner || (event.target !== paneGeometry && event.target !== paneOutline)) return;
+    const bounds = paneGeometry.getBoundingClientRect();
+    if (event.clientX < bounds.left || event.clientX > bounds.right ||
+        event.clientY < bounds.top || event.clientY > bounds.bottom) return;
+    const x = Math.round((event.clientX - bounds.left) / bounds.width * deskColumns);
+    const y = Math.round((event.clientY - bounds.top) / bounds.height * deskRows);
+    const {x: left, y: top, cols, rows} = geometryDraft;
+    const action = corner === "start" ? "end" : "start";
+    previewGeometry(adjustPane(geometryDraft, action, x - left - (action === "end" ? cols : 0),
+      y - top - (action === "end" ? rows : 0)));
+    setGeometryCorner();
+  });
+
   for (const [id, key] of Object.entries(panes)) {
     $(key).addEventListener("click", () => openPane(id));
     const actions = document.createElement("div");
     actions.className = "pane-actions";
     for (const [action, text, label] of [
-      ["settings", "⚙", "ウィンドウ設定"], ["resize", "↘", "ドラッグしてウィンドウサイズを変更"],
+      ["settings", "⚙", "ウィンドウ設定"], ["resize", "↘", "ウィンドウのサイズと位置を変更"],
       ["close", "×", "ウィンドウを閉じる"],
     ]) {
       const button = document.createElement("button");
@@ -1929,7 +2025,7 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
       button.setAttribute("aria-label", label);
       button.title = label;
       if (action === "settings") button.addEventListener("click", () => showPaneSettings(id));
-      if (action === "resize") bindPaneResize(button, id);
+      if (action === "resize") button.addEventListener("click", () => showPaneGeometry(id));
       if (action === "close") button.addEventListener("click", () => {
         commitLayout(state.layout.filter(item => item.id !== id));
         if (!$(key).closest("[hidden]")) $(key).focus();
@@ -1939,7 +2035,13 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     }
     const title = $(id).querySelector(".wtitle");
     title.append(actions);
-    bindPaneMove(title, id);
+    const pane = $(id);
+    title.addEventListener("pointerdown", () => raisePane(id), {capture: true});
+    bindPaneDrag(title, "move", () => state.layout.find(item => item.id === id),
+      item => applyPaneGeometry(pane, item), item => {
+        applyPaneGeometry(pane, item);
+        storePaneGeometry(item);
+      }, event => !event.target.closest("button"));
   }
   function readWorkspacePage(value) {
     return Number.isInteger(value) && value >= 1 && value <= PAGES ? value : null;
@@ -2367,8 +2469,17 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
 
   render();
   refreshMidiUI();
-  init();
-  requestMidi();
+  init().then(() => {
+    $("app").inert = false;
+    $("app").setAttribute("aria-busy", "false");
+    $("startup").hidden = true;
+    requestMidi();
+  }).catch(error => {
+    console.error("Lightingconsole startup failed", error);
+    $("startupError").hidden = false;
+    $("startup").removeAttribute("aria-label");
+    $("startup").querySelector(".startup-progress").hidden = true;
+  });
 })();
 </script>
 </body>
