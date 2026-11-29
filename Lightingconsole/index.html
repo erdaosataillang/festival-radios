@@ -286,6 +286,9 @@
     --bank-height: clamp(142px, 26dvh, 215px);
     grid-template-rows: minmax(0, 1fr) var(--bank-height);
   }
+  .workspace.with-faders.apc-connected { --bank-height: 88px; }
+  .workspace.apc-connected .desk-fader { grid-template-rows: auto 1fr; align-items: center; }
+  .desk-fader .grey-key { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .workspace.with-faders .command-menu { grid-column: 2; grid-row: 1 / span 2; }
   .fader-bank { grid-column: 1; grid-row: 2; min-width: 0; min-height: 0; }
   .fader-bank .wtitle { height: 27px; }
@@ -605,6 +608,17 @@
   </form>
 </dialog>
 
+<dialog class="workspace-dialog" id="faderLegendDialog" aria-labelledby="faderLegendTitle">
+  <div class="wtitle"><span id="faderLegendTitle">Set Legend</span></div>
+  <form class="monitor-body" id="faderLegendForm">
+    <label>フェーダー名 <input id="faderLegendText" type="text" maxlength="24" autocomplete="off"></label>
+    <div class="monitor-controls">
+      <button type="submit" class="key">保存</button>
+      <button type="button" class="key" id="cancelFaderLegend">閉じる</button>
+    </div>
+  </form>
+</dialog>
+
 <script type="module">
 import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./protocol.mjs?v=apc-softkeys-1";
 (() => {
@@ -719,7 +733,7 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     if (!ready) return saveChain;
     meta.channel = state.channel; meta.outputId = state.outputId; meta.pen = state.pen;
     const id = meta.current;
-    const showData = { legends: state.legends.map(l => Object.assign({}, l)), patch: state.patch.map(fixture => ({...fixture})), mode: state.mode, layout: state.layout, savedLayout: state.savedLayout, playbackAssignments: state.playbackAssignments, cloud: state.cloud };
+    const showData = { legends: state.legends.map(l => Object.assign({}, l)), patch: state.patch.map(fixture => ({...fixture})), mode: state.mode, layout: state.layout, savedLayout: state.savedLayout, playbackAssignments: state.playbackAssignments, faderLegends: state.faderLegends, cloud: state.cloud };
     const metaCopy = JSON.parse(JSON.stringify(meta));
     saveChain = saveChain.then(() => kvSet("show:" + id, showData)).then(() => kvSet("meta", metaCopy));
     return saveChain;
@@ -747,7 +761,7 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     meta = m;
     const sh = await kvGet("show:" + meta.current);
     const ch = parseInt(meta.channel, 10);
-    state = { legends: normalizeLegends(sh && sh.legends), patch: normalizePatch(sh?.patch), mode: showMode(sh?.mode), layout: readLayout(sh?.layout, showMode(sh?.mode)), savedLayout: readSavedLayout(sh?.savedLayout), playbackAssignments: readPlaybackAssignments(sh?.playbackAssignments), cloud: sh?.cloud ?? null, channel: ch >= 1 && ch <= 16 ? ch : 1,
+    state = { legends: normalizeLegends(sh && sh.legends), patch: normalizePatch(sh?.patch), mode: showMode(sh?.mode), layout: readLayout(sh?.layout, showMode(sh?.mode)), savedLayout: readSavedLayout(sh?.savedLayout), playbackAssignments: readPlaybackAssignments(sh?.playbackAssignments), faderLegends: readFaderLegends(sh?.faderLegends), cloud: sh?.cloud ?? null, channel: ch >= 1 && ch <= 16 ? ch : 1,
               outputId: typeof meta.outputId === "string" ? meta.outputId : "all", pen: normalizePen(meta.pen) };
     ready = true;
     renderDesk(); refreshMidiUI();
@@ -915,7 +929,7 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     document.body.classList.toggle("legend-mode", legendMode);
     $("btnLegend").classList.toggle("on", legendMode);
     $("btnLegend").setAttribute("aria-pressed", String(legendMode));
-    $("btnLegend").disabled = $("goWorkspace").hidden;
+    $("btnLegend").disabled = $("goWorkspace").hidden && !canEditDeskLegends();
     $("btnPrevPage").disabled = $("goWorkspace").hidden || legendMode || !current || current <= 1;
     $("btnNextPage").disabled = $("goWorkspace").hidden || legendMode || current >= PAGES;
     $("showName").textContent = meta ? meta.names[meta.current] : "—";
@@ -993,7 +1007,12 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
   $("skHalo").addEventListener("click", () => { legendText.blur(); openHalo(); });
   $("skRemoveHalo").addEventListener("click", () => { work.halo = ""; paintPreview(); });
   $("skClear").addEventListener("click", () => { work.text = ""; work.img = ""; legendText.value = ""; paintPreview(); });
-  $("btnLegend").addEventListener("click", () => { legendMode = !legendMode; render(); });
+  $("btnLegend").addEventListener("click", () => {
+    legendMode = !legendMode;
+    render();
+    if (legendMode && canEditDeskLegends()) $("deskApcStatus").textContent = "Set Legend · フェーダー名を選択";
+    else updateDeskApcHeader();
+  });
 
   // ---------- Halo ----------
   const haloScrim = $("haloScrim");
@@ -1164,8 +1183,8 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
   });
 
   // ---------- Shows ----------
-  function showJSON(name, legends, patch, mode, layout, savedLayout = state.savedLayout, playbackAssignments = state.playbackAssignments) {
-    return JSON.stringify({ app: "1000T GO PAGE", format: 3, name: name || meta.names[meta.current], legends: legends || state.legends, patch: patch || state.patch, mode: showMode(mode ?? state.mode), layout: layout ?? state.layout, savedLayout, playbackAssignments });
+  function showJSON(name, legends, patch, mode, layout, savedLayout = state.savedLayout, playbackAssignments = state.playbackAssignments, faderLegends = state.faderLegends) {
+    return JSON.stringify({ app: "1000T GO PAGE", format: 3, name: name || meta.names[meta.current], legends: legends || state.legends, patch: patch || state.patch, mode: showMode(mode ?? state.mode), layout: layout ?? state.layout, savedLayout, playbackAssignments, faderLegends });
   }
   const showsScrim = $("showsScrim"), showRows = $("showRows"), showNameInput = $("showNameInput"), showsMsg = $("showsMsg");
   let selShow = null;
@@ -1202,6 +1221,8 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     state.layout = readLayout(sh?.layout, state.mode);
     state.savedLayout = readSavedLayout(sh?.savedLayout);
     state.playbackAssignments = readPlaybackAssignments(sh?.playbackAssignments);
+    state.faderLegends = readFaderLegends(sh?.faderLegends);
+    legendMode = false;
     resetDeskFaders();
     state.cloud = sh?.cloud ?? null;
     await save();
@@ -1215,11 +1236,11 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     let n = 2; while (names.has(base + " " + n)) n++;
     return base + " " + n;
   }
-  async function addShow(name, legends, patch, mode, cloud = null, layout, savedLayout, playbackAssignments) {
+  async function addShow(name, legends, patch, mode, cloud = null, layout, savedLayout, playbackAssignments, faderLegends) {
     const id = newId();
     meta.order.push(id);
     meta.names[id] = uniqueName(name);
-    await kvSet("show:" + id, { legends: normalizeLegends(legends), patch: normalizePatch(patch), mode: showMode(mode), layout: readLayout(layout, showMode(mode)), savedLayout: readSavedLayout(savedLayout), playbackAssignments: readPlaybackAssignments(playbackAssignments), cloud });
+    await kvSet("show:" + id, { legends: normalizeLegends(legends), patch: normalizePatch(patch), mode: showMode(mode), layout: readLayout(layout, showMode(mode)), savedLayout: readSavedLayout(savedLayout), playbackAssignments: readPlaybackAssignments(playbackAssignments), faderLegends: readFaderLegends(faderLegends), cloud });
     await save();
     selShow = id; showNameInput.value = meta.names[id];
     drawShowRows();
@@ -1274,6 +1295,7 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     if (!consoleMode) releaseDeskFlashes();
     else deskFaders.forEach((_, slot) => renderDeskFader(slot));
     desk.parentElement.classList.toggle("with-faders", consoleMode);
+    updateDeskApcHeader();
     $("workspaceEmpty").hidden = state.layout.length !== 0;
     for (const [id, key] of Object.entries(panes)) {
       const index = state.layout.findIndex(item => item.id === id);
@@ -1284,7 +1306,7 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
       $(key).classList.toggle("on", !pane.hidden);
       $(key).setAttribute("aria-pressed", String(!pane.hidden));
     }
-    if ($("goWorkspace").hidden) legendMode = false;
+    if ($("goWorkspace").hidden && !canEditDeskLegends()) legendMode = false;
     studioVisible = !$("studioWorkspace").hidden;
     if (studioVisible) {
       const frame = $("studioFrame");
@@ -1321,7 +1343,7 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     label.setAttribute("aria-pressed", "false");
     const slot = index - 1;
     label.addEventListener("pointerdown", event => {
-      if (event.button !== 0) return;
+      if (event.button !== 0 || (legendMode && canEditDeskLegends())) return;
       label.setPointerCapture(event.pointerId);
       setDeskFlash(slot, "pointer:" + event.pointerId, true);
     });
@@ -1330,12 +1352,15 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     }
     for (const [type, pressed] of [["keydown", true], ["keyup", false]]) {
       label.addEventListener(type, event => {
-        if (event.key !== " " && event.key !== "Enter") return;
+        if ((legendMode && canEditDeskLegends()) || (event.key !== " " && event.key !== "Enter")) return;
         event.preventDefault();
         setDeskFlash(slot, "keyboard", pressed);
       });
     }
     label.addEventListener("blur", () => setDeskFlash(slot, "keyboard", false));
+    label.addEventListener("click", () => {
+      if (legendMode && canEditDeskLegends()) openFaderLegend(slot);
+    });
     const input = document.createElement("input");
     input.type = "range";
     input.min = 0;
@@ -1354,8 +1379,10 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     const flashed = held.size > 0;
     const assignment = state.playbackAssignments?.[slot];
     label.classList.toggle("assigned", Boolean(assignment));
+    const legend = state.faderLegends?.[slot] || "PB " + String(slot + 1).padStart(2, "0");
+    label.textContent = legend;
     label.title = assignment ? "Page " + assignment.page + " · PB " + assignment.playback : "未割り当て";
-    label.setAttribute("aria-label", "フェーダー " + (slot + 1) + " グレーキー（Flash） · " + label.title);
+    label.setAttribute("aria-label", legend + " · フェーダー " + (slot + 1) + " · " + label.title);
     strip.classList.toggle("selected", flashed);
     label.classList.toggle("on", flashed);
     label.setAttribute("aria-pressed", String(flashed));
@@ -1426,6 +1453,33 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     assignmentDialog.close();
   });
 
+  function readFaderLegends(data) {
+    return Array.from({length: 9}, (_, index) =>
+      Array.isArray(data) && typeof data[index] === "string" ? data[index].trim().slice(0, 24) : "");
+  }
+  const faderLegendDialog = $("faderLegendDialog");
+  let faderLegendSlot = null;
+  function canEditDeskLegends() { return state.mode === "console" && !deskApcPort; }
+  function openFaderLegend(slot) {
+    faderLegendSlot = slot;
+    $("faderLegendTitle").textContent = "Set Legend · Fader " + (slot + 1);
+    $("faderLegendText").value = state.faderLegends[slot];
+    faderLegendDialog.showModal();
+    $("faderLegendText").focus();
+  }
+  $("faderLegendForm").addEventListener("submit", event => {
+    event.preventDefault();
+    if (faderLegendSlot === null || !canEditDeskLegends()) return;
+    state.faderLegends[faderLegendSlot] = $("faderLegendText").value.trim().slice(0, 24);
+    renderDeskFader(faderLegendSlot);
+    save();
+    faderLegendDialog.close();
+    legendMode = false;
+    render();
+    updateDeskApcHeader();
+  });
+  $("cancelFaderLegend").addEventListener("click", () => faderLegendDialog.close());
+
   const deskApcInput = $("deskApcInput");
   let deskApcPort = null;
   const deskApcKey = "1000t-apc-input";
@@ -1454,6 +1508,13 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     renderDeskFader(fader.slot);
     $("deskApcStatus").textContent = "APC · " + String(fader.slot + 1).padStart(2, "0") + " · " + percentage + "%";
   }
+  function updateDeskApcHeader() {
+    const connected = deskApcPort !== null;
+    desk.parentElement.classList.toggle("apc-connected", connected);
+    for (const {input} of deskFaders) input.hidden = connected;
+    $("deskApcStatus").textContent = legendMode && canEditDeskLegends() ? "Set Legend · フェーダー名を選択" :
+      connected ? "APC入力待機中" : "プレビュー";
+  }
   function refreshDeskMidi() {
     const ports = Array.from(midi?.inputs?.values() ?? []).filter(port => port.state === "connected");
     deskApcInput.replaceChildren(new Option("選択なし", ""));
@@ -1469,7 +1530,10 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
       deskApcPort = next;
       deskApcPort?.addEventListener("midimessage", applyDeskApc);
     }
-    $("deskApcStatus").textContent = selected ? "APC入力待機中" : "プレビュー";
+    if (selected && faderLegendDialog.open) faderLegendDialog.close();
+    if (selected && $("goWorkspace").hidden) legendMode = false;
+    updateDeskApcHeader();
+    if (ready) render();
     $("deskMidiStatus").textContent = selected ? "入力待機中 · " + (selected.name || selected.id) :
       !navigator.requestMIDIAccess ? "このブラウザではWeb MIDIを利用できません。" :
       !midi ? "MIDI機器を検出してアクセスを許可してください。" :
@@ -1686,8 +1750,8 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
   $("skCopy").addEventListener("click", async () => {
     if (!selShow) return;
     if (selShow === meta.current) await save();
-    const sh = selShow === meta.current ? { legends: state.legends, patch: state.patch, mode: state.mode, layout: state.layout, savedLayout: state.savedLayout, playbackAssignments: state.playbackAssignments } : await kvGet("show:" + selShow);
-    await addShow(meta.names[selShow] + " copy", sh?.legends, sh?.patch, sh?.mode, null, sh?.layout, sh?.savedLayout, sh?.playbackAssignments);
+    const sh = selShow === meta.current ? { legends: state.legends, patch: state.patch, mode: state.mode, layout: state.layout, savedLayout: state.savedLayout, playbackAssignments: state.playbackAssignments, faderLegends: state.faderLegends } : await kvGet("show:" + selShow);
+    await addShow(meta.names[selShow] + " copy", sh?.legends, sh?.patch, sh?.mode, null, sh?.layout, sh?.savedLayout, sh?.playbackAssignments, sh?.faderLegends);
     showsMsg.textContent = "COPIED";
   });
   $("skExport").addEventListener("click", async () => {
@@ -1695,7 +1759,7 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     if (selShow === meta.current) await save();
     const sh = await kvGet("show:" + selShow);
     const name = meta.names[selShow];
-    const blob = new Blob([showJSON(name, normalizeLegends(sh?.legends), normalizePatch(sh?.patch), showMode(sh?.mode), readLayout(sh?.layout, showMode(sh?.mode)), readSavedLayout(sh?.savedLayout), readPlaybackAssignments(sh?.playbackAssignments))], { type: "application/json" });
+    const blob = new Blob([showJSON(name, normalizeLegends(sh?.legends), normalizePatch(sh?.patch), showMode(sh?.mode), readLayout(sh?.layout, showMode(sh?.mode)), readSavedLayout(sh?.savedLayout), readPlaybackAssignments(sh?.playbackAssignments), readFaderLegends(sh?.faderLegends))], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = name.replace(/[\\/:*?"<>|]+/g, "_") + "_1000tGoPage.json";
@@ -1713,7 +1777,7 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
         const d = JSON.parse(rd.result);
         if (!d || !Array.isArray(d.legends)) throw new Error("bad");
         const name = (typeof d.name === "string" && d.name) || f.name.replace(/(_1000tGoPage)?\.json$/i, "");
-        await addShow(name, d.legends, d.patch, d.mode, null, d.layout, d.savedLayout, d.playbackAssignments);
+        await addShow(name, d.legends, d.patch, d.mode, null, d.layout, d.savedLayout, d.playbackAssignments, d.faderLegends);
         showsMsg.textContent = "IMPORTED — press Load to use it";
       } catch (x) { showsMsg.textContent = "INVALID FILE"; }
     };
@@ -1744,6 +1808,8 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
           state.layout = readLayout(sh?.layout, state.mode);
           state.savedLayout = readSavedLayout(sh?.savedLayout);
           state.playbackAssignments = readPlaybackAssignments(sh?.playbackAssignments);
+          state.faderLegends = readFaderLegends(sh?.faderLegends);
+          legendMode = false;
           resetDeskFaders();
           state.cloud = sh?.cloud ?? null;
           resetPatchForm();
@@ -1938,7 +2004,7 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     if (!id) { showsMsg.textContent = "クラウドのショーを選んでください。"; return; }
     void runCloud(async user => {
       const {show, revision} = await cloudRequest(user, "/shows/" + id);
-      const local = await addShow(show.name, show.legends, show.patch, show.mode, {id, owner: user.uid, revision}, show.layout, show.savedLayout, show.playbackAssignments);
+      const local = await addShow(show.name, show.legends, show.patch, show.mode, {id, owner: user.uid, revision}, show.layout, show.savedLayout, show.playbackAssignments, show.faderLegends);
       await loadShow(local);
       closeShows();
     });

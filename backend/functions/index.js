@@ -107,10 +107,15 @@ exports.lightingShowApi = onRequest({
         item.page > 40 || !Number.isInteger(item.playback) || item.playback < 1 || item.playback > 15)))) {
    fail(400, 'フェーダーのPlayback割り当てを確認してください。');
   }
+  const faderLegends = show.faderLegends;
+  if (faderLegends !== undefined && (!Array.isArray(faderLegends) || faderLegends.length !== 9 ||
+      faderLegends.some(legend => typeof legend !== 'string' || legend.length > 24))) {
+   fail(400, 'フェーダー名を確認してください。');
+  }
   const data = JSON.stringify({name: show.name.trim(), mode: show.mode, legends: show.legends, patch: show.patch,
     layout: show.layout === undefined ? undefined : cleanLayout(show.layout),
     savedLayout: show.savedLayout == null ? show.savedLayout : cleanLayout(show.savedLayout),
-    playbackAssignments: assignments?.map(item => item === null ? null : ({page: item.page, playback: item.playback}))});
+    playbackAssignments: assignments?.map(item => item === null ? null : ({page: item.page, playback: item.playback})), faderLegends});
   if (Buffer.byteLength(data) > 900000) fail(413, 'ショーの容量が上限を超えています。画像ラベルを減らしてください。');
   const nextRevision = await getFirestore().runTransaction(async transaction => {
    const snapshot = await transaction.get(ref);
