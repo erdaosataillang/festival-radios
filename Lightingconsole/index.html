@@ -286,7 +286,7 @@
     --bank-height: clamp(142px, 26dvh, 215px);
     grid-template-rows: minmax(0, 1fr) var(--bank-height);
   }
-  .workspace.with-faders.apc-connected { --bank-height: 88px; }
+  .workspace.with-faders.apc-connected { --bank-height: 112px; }
   .workspace.apc-connected .desk-fader { grid-template-rows: auto 1fr; align-items: center; }
   .desk-fader .grey-key { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .workspace.with-faders .command-menu { grid-column: 2; grid-row: 1 / span 2; }
@@ -307,7 +307,10 @@
     margin: 0; accent-color: #a8c2f5; touch-action: none;
   }
   .desk-fader output { color: #b8d2ff; }
-  .desk-fader .grey-key { touch-action: none; height: 30px; width: 100%; padding: 0 2px; font-size: .75rem; }
+  .desk-fader .grey-key { touch-action: none; height: 54px; width: 100%; padding: 2px; font-size: .75rem; }
+  .desk-fader .grey-key.has-picture::before { position: absolute; z-index: 1; top: 4px; left: 4px; }
+  .desk-fader .grey-key { position: relative; }
+  .desk-fader .grey-key img { display: block; width: 100%; height: 100%; object-fit: contain; }
   .desk-fader.selected { border-color: #9fb8e1; background: #31394a; }
   .desk-fader .grey-key.assigned:not(.on) { background: linear-gradient(#65758d, #424e60); }
   .desk-fader .grey-key.assigned:not(.on)::before {
@@ -1039,7 +1042,7 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     return (r.width > 0 && r.height > 0) ? r.width / r.height : 1.1;
   }
   function layoutPad() {
-    const a = tileAspect();
+    const a = padW / padH;
     const r = padArea.getBoundingClientRect();
     const maxW = r.width - 28, maxH = r.height - 28;
     let w = maxW, h = w / a;
@@ -1050,16 +1053,18 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     if (work.halo) padWrap.style.setProperty("--halo", work.halo);
   }
   function openPicture() {
-    const a = tileAspect();
-    padW = 480; padH = Math.round(480 / a);
+    const editingFader = faderLegendSlot !== null;
+    padW = 480; padH = editingFader ? 320 : Math.round(480 / tileAspect());
     pad.width = padW; pad.height = padH;
     ctx.clearRect(0, 0, padW, padH);
-    $("picTitle").textContent = "Page " + editing + (work.text ? " — " + work.text : "");
+    $("picTitle").textContent = (editingFader ? "Fader " + (faderLegendSlot + 1) : "Page " + editing) + (work.text ? " — " + work.text : "");
     picScrim.classList.add("open");
     layoutPad();
     if (work.img) {
       const im = new Image();
+      const pictureWork = work;
       im.onload = () => {   // fit the stored picture (contain)
+        if (work !== pictureWork || !picScrim.classList.contains("open")) return;
         const k = Math.min(padW / im.width, padH / im.height);
         const w = im.width * k, h = im.height * k;
         ctx.drawImage(im, (padW - w) / 2, (padH - h) / 2, w, h);
@@ -1076,10 +1081,22 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
   $("picEnter").addEventListener("click", () => {
     work.img = padIsEmpty() ? "" : pad.toDataURL("image/png");
     closePicture();
-    commitLegend();          // Enter stores the legend, as on Titan
+    if (faderLegendSlot !== null) saveFaderLegend();
+    else commitLegend();          // Enter stores the legend, as on Titan
   });
-  $("picX").addEventListener("click", () => { closePicture(); paintPreview(); });
-  $("tabKeyboard").addEventListener("click", () => { closePicture(); paintPreview(); legendText.focus(); });
+  $("picX").addEventListener("click", () => {
+    if (faderLegendSlot !== null) closeFaderLegend();
+    else { closePicture(); paintPreview(); }
+  });
+  $("tabKeyboard").addEventListener("click", () => {
+    if (faderLegendSlot !== null) {
+      work.img = padIsEmpty() ? "" : pad.toDataURL("image/png");
+      closePicture();
+      $("faderLegendText").value = work.text;
+      faderLegendDialog.showModal();
+      $("faderLegendText").focus();
+    } else { closePicture(); paintPreview(); legendText.focus(); }
+  });
   $("tabDraw").addEventListener("click", () => {});
 
   function setTool(t) {
@@ -1092,7 +1109,7 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
   $("toolClear").addEventListener("click", () => { ctx.clearRect(0, 0, padW, padH); });
 
   // stroke width: size is in on-button pixels, scaled to the pad resolution
-  const lineW = () => Math.max(1, state.pen.size * padW / Math.max(60, tiles[0].getBoundingClientRect().width));
+  const lineW = () => Math.max(1, state.pen.size * padW / (faderLegendSlot !== null ? 110 : Math.max(60, tiles[0].getBoundingClientRect().width)));
   function padPt(e) { const r = pad.getBoundingClientRect(); return { x: (e.clientX - r.left) * padW / r.width, y: (e.clientY - r.top) * padH / r.height }; }
   pad.addEventListener("pointerdown", (e) => {
     if (stroke) return;
@@ -1338,8 +1355,13 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     const label = document.createElement("button");
     label.type = "button";
     label.className = "key grey-key";
-    label.textContent = "PB " + String(index).padStart(2, "0");
-    label.setAttribute("aria-label", label.textContent + " グレーキー（Flash）");
+    const title = document.createElement("span");
+    title.textContent = "PB " + String(index).padStart(2, "0");
+    const image = document.createElement("img");
+    image.alt = "";
+    image.hidden = true;
+    label.append(title, image);
+    label.setAttribute("aria-label", title.textContent + " グレーキー（Flash）");
     label.setAttribute("aria-pressed", "false");
     const slot = index - 1;
     label.addEventListener("pointerdown", event => {
@@ -1366,21 +1388,27 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     input.min = 0;
     input.max = 100;
     input.value = 0;
-    input.setAttribute("aria-label", label.textContent + " プレビューレベル");
+    input.setAttribute("aria-label", title.textContent + " プレビューレベル");
     const level = document.createElement("output");
     level.value = "0%";
     input.addEventListener("input", () => renderDeskFader(slot));
     strip.append(label, input, level);
-    deskFaders.push({strip, label, input, level, held: new Set()});
+    deskFaders.push({strip, label, title, image, input, level, held: new Set()});
     $("deskFaderStrips").append(strip);
   }
   function renderDeskFader(slot) {
-    const {strip, label, input, level, held} = deskFaders[slot];
+    const {strip, label, title, image, input, level, held} = deskFaders[slot];
     const flashed = held.size > 0;
     const assignment = state.playbackAssignments?.[slot];
     label.classList.toggle("assigned", Boolean(assignment));
-    const legend = state.faderLegends?.[slot] || "PB " + String(slot + 1).padStart(2, "0");
-    label.textContent = legend;
+    const saved = state.faderLegends?.[slot];
+    const legend = saved?.text || "PB " + String(slot + 1).padStart(2, "0");
+    title.textContent = legend;
+    title.hidden = Boolean(saved?.img);
+    image.hidden = !saved?.img;
+    if (saved?.img && image.getAttribute("src") !== saved.img) image.src = saved.img;
+    else if (!saved?.img && image.hasAttribute("src")) image.removeAttribute("src");
+    label.classList.toggle("has-picture", Boolean(saved?.img));
     label.title = assignment ? "Page " + assignment.page + " · PB " + assignment.playback : "未割り当て";
     label.setAttribute("aria-label", legend + " · フェーダー " + (slot + 1) + " · " + label.title);
     strip.classList.toggle("selected", flashed);
@@ -1454,31 +1482,52 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
   });
 
   function readFaderLegends(data) {
-    return Array.from({length: 9}, (_, index) =>
-      Array.isArray(data) && typeof data[index] === "string" ? data[index].trim().slice(0, 24) : "");
+    return Array.from({length: 9}, (_, index) => {
+      const entry = Array.isArray(data) ? data[index] : null;
+      const text = typeof entry === "string" ? entry : entry?.text;
+      const img = entry?.img;
+      return {
+        text: typeof text === "string" ? text.trim().slice(0, 24) : "",
+        img: typeof img === "string" && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(img) ? img : "",
+      };
+    });
   }
   const faderLegendDialog = $("faderLegendDialog");
   let faderLegendSlot = null;
   function canEditDeskLegends() { return state.mode === "console" && !deskApcPort; }
   function openFaderLegend(slot) {
     faderLegendSlot = slot;
+    work = {...state.faderLegends[slot]};
     $("faderLegendTitle").textContent = "Set Legend · Fader " + (slot + 1);
-    $("faderLegendText").value = state.faderLegends[slot];
-    faderLegendDialog.showModal();
-    $("faderLegendText").focus();
+    openPicture();
   }
-  $("faderLegendForm").addEventListener("submit", event => {
-    event.preventDefault();
-    if (faderLegendSlot === null || !canEditDeskLegends()) return;
-    state.faderLegends[faderLegendSlot] = $("faderLegendText").value.trim().slice(0, 24);
-    renderDeskFader(faderLegendSlot);
-    save();
-    faderLegendDialog.close();
+  function closeFaderLegend() {
+    closePicture();
+    if (faderLegendDialog.open) faderLegendDialog.close();
+    faderLegendSlot = null;
+    work = null;
     legendMode = false;
     render();
     updateDeskApcHeader();
+  }
+  function saveFaderLegend() {
+    if (faderLegendSlot === null || !canEditDeskLegends()) return;
+    state.faderLegends[faderLegendSlot] = {text: work.text, img: work.img};
+    renderDeskFader(faderLegendSlot);
+    save();
+    closeFaderLegend();
+  }
+  $("faderLegendForm").addEventListener("submit", event => {
+    event.preventDefault();
+    if (faderLegendSlot === null) return;
+    work.text = $("faderLegendText").value.trim().slice(0, 24);
+    saveFaderLegend();
   });
-  $("cancelFaderLegend").addEventListener("click", () => faderLegendDialog.close());
+  $("cancelFaderLegend").addEventListener("click", closeFaderLegend);
+  faderLegendDialog.addEventListener("cancel", event => {
+    event.preventDefault();
+    closeFaderLegend();
+  });
 
   const deskApcInput = $("deskApcInput");
   let deskApcPort = null;
@@ -1530,7 +1579,7 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
       deskApcPort = next;
       deskApcPort?.addEventListener("midimessage", applyDeskApc);
     }
-    if (selected && faderLegendDialog.open) faderLegendDialog.close();
+    if (selected && faderLegendSlot !== null) closeFaderLegend();
     if (selected && $("goWorkspace").hidden) legendMode = false;
     updateDeskApcHeader();
     if (ready) render();

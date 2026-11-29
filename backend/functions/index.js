@@ -109,13 +109,16 @@ exports.lightingShowApi = onRequest({
   }
   const faderLegends = show.faderLegends;
   if (faderLegends !== undefined && (!Array.isArray(faderLegends) || faderLegends.length !== 9 ||
-      faderLegends.some(legend => typeof legend !== 'string' || legend.length > 24))) {
+      faderLegends.some(legend => typeof legend === 'string' ? legend.length > 24 :
+        !legend || typeof legend.text !== 'string' || legend.text.length > 24 ||
+        typeof legend.img !== 'string' || (legend.img && !/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(legend.img))))) {
    fail(400, 'フェーダー名を確認してください。');
   }
   const data = JSON.stringify({name: show.name.trim(), mode: show.mode, legends: show.legends, patch: show.patch,
     layout: show.layout === undefined ? undefined : cleanLayout(show.layout),
     savedLayout: show.savedLayout == null ? show.savedLayout : cleanLayout(show.savedLayout),
-    playbackAssignments: assignments?.map(item => item === null ? null : ({page: item.page, playback: item.playback})), faderLegends});
+    playbackAssignments: assignments?.map(item => item === null ? null : ({page: item.page, playback: item.playback})),
+    faderLegends: faderLegends?.map(legend => typeof legend === 'string' ? legend : ({text: legend.text, img: legend.img}))});
   if (Buffer.byteLength(data) > 900000) fail(413, 'ショーの容量が上限を超えています。画像ラベルを減らしてください。');
   const nextRevision = await getFirestore().runTransaction(async transaction => {
    const snapshot = await transaction.get(ref);
