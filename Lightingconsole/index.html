@@ -404,7 +404,7 @@
           <button type="button" class="key" disabled><span class="command-letter" aria-hidden="true">A</span>Edit Times</button>
           <button type="button" class="key" id="btnPlaybackOptions" aria-haspopup="dialog"><span class="command-letter" aria-hidden="true">B</span>PlayBack Options</button>
           <button type="button" class="key" id="btnLegend" aria-pressed="false"><span class="command-letter" aria-hidden="true">C</span>Set Legend</button>
-          <button type="button" class="key" id="btnShapes"><span class="command-letter" aria-hidden="true">D</span>Shapes And Effects</button>
+          <button type="button" class="key" id="btnShapes" aria-controls="shapesMenu"><span class="command-letter" aria-hidden="true">D</span>Shapes And Effects</button>
           <button type="button" class="key" id="btnWorkspaceMenu" aria-controls="workspaceMenu"><span class="command-letter" aria-hidden="true">E</span>Open WorkSpace Window</button>
           <button type="button" class="key" id="btnOtherMenu" aria-controls="otherMenu"><span class="command-letter" aria-hidden="true">F</span>Open Other Menu</button>
           <button type="button" class="key" id="btnSetup"><span class="command-letter" aria-hidden="true">G</span>Settings</button>
@@ -423,6 +423,13 @@
           <button type="button" class="key" id="btnMonitor" aria-controls="monitorWindow"><span class="command-letter" aria-hidden="true">B</span>MIDI Monitor</button>
           <button type="button" class="key" id="btnPrevPage" disabled><span class="command-letter" aria-hidden="true">C</span>Previous Page</button>
           <button type="button" class="key" id="btnNextPage"><span class="command-letter" aria-hidden="true">D</span>Next Page</button>
+          <button type="button" class="key" data-menu-back><span class="command-letter" aria-hidden="true">E</span>Back</button>
+        </div>
+        <div class="command-keys" id="shapesMenu" hidden>
+          <button type="button" class="key" disabled><span class="command-letter" aria-hidden="true">A</span>Shape Generator</button>
+          <button type="button" class="key" disabled><span class="command-letter" aria-hidden="true">B</span>Pixcel Mapper</button>
+          <button type="button" class="key" id="btnKeyFrameShape"><span class="command-letter" aria-hidden="true">C</span>KeyFrame Shape</button>
+          <button type="button" class="key" disabled><span class="command-letter" aria-hidden="true">D</span>Block Shapes</button>
           <button type="button" class="key" data-menu-back><span class="command-letter" aria-hidden="true">E</span>Back</button>
         </div>
         <div class="command-status">
@@ -1793,6 +1800,7 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     $("mainMenu").hidden = menuId !== "mainMenu";
     $("workspaceMenu").hidden = menuId !== "workspaceMenu";
     $("otherMenu").hidden = menuId !== "otherMenu";
+    $("shapesMenu").hidden = menuId !== "shapesMenu";
     if (trigger) menuTrigger = trigger;
     if (menuId === "mainMenu") menuTrigger?.focus();
     else $(menuId).querySelector("button:not(:disabled)")?.focus();
@@ -1815,7 +1823,8 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     }
   }
   studioFrame.addEventListener("load", openStudioShapes);
-  $("btnShapes").addEventListener("click", () => {
+  $("btnShapes").addEventListener("click", event => openCommandMenu("shapesMenu", event.currentTarget));
+  $("btnKeyFrameShape").addEventListener("click", () => {
     if (!ready) return;
     shapesRequested = true;
     openPane("studioWorkspace");
