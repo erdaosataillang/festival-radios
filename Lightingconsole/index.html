@@ -943,8 +943,9 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
       });
     }
   }
-  // MINI 1000T: switch PB page = $Bn + (page-1) + 00
-  function goPage(p) { current = p; send([0xB0 | (state.channel - 1), p - 1, 0x00]); render(); }
+  function goPage(page) {
+    changeDeskPage(page, state.mode === "gopage");
+  }
 
   // ---------- tiles ----------
   function paintTile(el, l, p, active) {
@@ -1289,7 +1290,7 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     state.layout = readLayout(sh?.layout, state.mode);
     state.savedLayout = readSavedLayout(sh?.savedLayout);
     state.faderPages = readFaderPages(sh?.faderPages, sh?.playbackAssignments, sh?.faderLegends);
-    deskPageNumber = 1;
+    deskPageNumber = current || 1;
     legendMode = false;
     resetDeskFaders();
     state.cloud = sh?.cloud ?? null;
@@ -1359,6 +1360,7 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
   }
   function renderDesk() {
     const consoleMode = state.mode === "console";
+    if (consoleMode && !current) current = deskPageNumber;
     $("deskFaderBank").hidden = !consoleMode;
     updateDeskPageControls();
     if (!consoleMode) releaseDeskFlashes();
@@ -1428,11 +1430,15 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     $("deskPrevPage").disabled = deskPageNumber <= 1;
     $("deskNextPage").disabled = deskPageNumber >= PAGES;
   }
-  function changeDeskPage(page) {
+  function changeDeskPage(page, sendToCode = false) {
     if (!ready || !Number.isInteger(page) || page < 1 || page > PAGES) return;
-    deskPageNumber = page;
+    const changed = deskPageNumber !== page;
+    current = deskPageNumber = page;
+    // CODE Mini 1000T: switch PB page = Bn (page - 1) 00.
+    if (sendToCode) send([0xB0 | (state.channel - 1), page - 1, 0x00]);
     updateDeskPageControls();
-    releaseDeskFlashes();
+    if (changed) releaseDeskFlashes();
+    render();
   }
   for (let page = 1; page <= PAGES; page++) deskPageSelect.add(new Option("Page " + page, page));
   deskPageSelect.addEventListener("change", () => changeDeskPage(Number(deskPageSelect.value)));
@@ -1979,7 +1985,7 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
           state.layout = readLayout(sh?.layout, state.mode);
           state.savedLayout = readSavedLayout(sh?.savedLayout);
           state.faderPages = readFaderPages(sh?.faderPages, sh?.playbackAssignments, sh?.faderLegends);
-          deskPageNumber = 1;
+          deskPageNumber = current || 1;
           legendMode = false;
           resetDeskFaders();
           state.cloud = sh?.cloud ?? null;
