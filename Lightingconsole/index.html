@@ -310,22 +310,30 @@
   .desk-fader .grey-key { touch-action: none; height: 72px; width: 100%; padding: 3px; font-size: .75rem; }
   .desk-fader .grey-key.has-picture::before { position: absolute; z-index: 1; top: 4px; left: 4px; }
   .desk-fader .grey-key { position: relative; }
-  .desk-fader .grey-key:disabled { opacity: 1; cursor: default; }
-  body.legend-mode .desk-fader .grey-key:not(:disabled) { outline: 1px solid var(--accent); outline-offset: -2px; }
+  .desk-fader .grey-key {
+    display: grid; place-items: center; color: inherit;
+    text-decoration: none; background: #191c22; border-radius: 1px;
+  }
+  .desk-fader .grey-key span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .desk-fader .grey-key:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  body.legend-mode .desk-fader .grey-key { outline: 1px solid var(--accent); outline-offset: -2px; }
   .desk-fader .grey-key img { display: block; width: 100%; height: 100%; object-fit: contain; }
   .desk-fader.selected { border-color: #9fb8e1; background: #31394a; }
-  .desk-fader .grey-key.assigned:not(.on) { background: linear-gradient(#65758d, #424e60); }
+  .desk-fader .grey-key.assigned:not(.on) { background: #354153; }
   .desk-fader .grey-key.assigned:not(.on)::before {
     content: ""; display: inline-block; width: 5px; height: 5px;
     margin-right: 4px; border-radius: 50%; background: #9daecc;
   }
-  .desk-fader .grey-key.on { background: linear-gradient(#e1e5ec, #9eafca); color: #172031; }
+  .desk-fader .grey-key.on { background: #abbad1; color: #172031; }
   .command-letter {
     position: absolute; inset: 5px auto auto 6px;
     color: currentColor; opacity: .38;
     font: 700 .625rem/1 ui-monospace, monospace;
     pointer-events: none;
   }
+  .playback-view-legend { width: 100%; height: 96px; object-fit: contain; background: #191c22; }
+  .playback-view-details { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 0; }
+  .playback-view-details dd { margin: 0; }
 </style>
 </head>
 <body>
@@ -628,6 +636,19 @@
       <button type="button" class="key" id="cancelFaderLegend">閉じる</button>
     </div>
   </form>
+</dialog>
+
+<dialog class="workspace-dialog" id="playbackView" aria-labelledby="playbackViewTitle">
+  <div class="wtitle"><span id="playbackViewTitle">Playback View</span><button type="button" class="key xbtn" id="closePlaybackView" aria-label="閉じる">✕</button></div>
+  <div class="monitor-body">
+    <h2 id="playbackViewLegend"></h2>
+    <img id="playbackViewPicture" class="playback-view-legend" alt="手書きレジェンド" hidden>
+    <dl class="playback-view-details">
+      <dt>フェーダー</dt><dd id="playbackViewFader"></dd>
+      <dt>割り当て</dt><dd id="playbackViewAssignment"></dd>
+      <dt>レベル</dt><dd id="playbackViewLevel"></dd>
+    </dl>
+  </div>
 </dialog>
 
 <script type="module">
@@ -941,7 +962,7 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     $("btnLegend").classList.toggle("on", legendMode);
     $("btnLegend").setAttribute("aria-pressed", String(legendMode));
     $("btnLegend").disabled = $("goWorkspace").hidden && !canEditDeskLegends();
-    for (const {label} of deskFaders) label.disabled = !(legendMode && canEditDeskLegends());
+    deskFaders.forEach((_, slot) => renderDeskFader(slot));
     $("btnPrevPage").disabled = $("goWorkspace").hidden || legendMode || !current || current <= 1;
     $("btnNextPage").disabled = $("goWorkspace").hidden || legendMode || current >= PAGES;
     $("showName").textContent = meta ? meta.names[meta.current] : "—";
@@ -1362,9 +1383,10 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
   for (let index = 1; index <= 9; index++) {
     const strip = document.createElement("div");
     strip.className = "desk-fader";
-    const label = document.createElement("button");
-    label.type = "button";
-    label.className = "key grey-key";
+    const label = document.createElement("a");
+    label.href = "#playbackView";
+    label.className = "grey-key";
+    label.setAttribute("aria-haspopup", "dialog");
     const title = document.createElement("span");
     title.textContent = "PB " + String(index).padStart(2, "0");
     const image = document.createElement("img");
@@ -1372,10 +1394,12 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     image.hidden = true;
     label.append(title, image);
     label.setAttribute("aria-label", title.textContent + " レジェンド");
-    label.disabled = true;
     const slot = index - 1;
-    label.addEventListener("click", () => {
+    label.addEventListener("click", event => {
+      event.preventDefault();
+      if (!ready) return;
       if (legendMode && canEditDeskLegends()) openFaderLegend(slot);
+      else openPlaybackView(slot);
     });
     const input = document.createElement("input");
     input.type = "range";
@@ -1404,11 +1428,35 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     else if (!saved?.img && image.hasAttribute("src")) image.removeAttribute("src");
     label.classList.toggle("has-picture", Boolean(saved?.img));
     label.title = assignment ? "Page " + assignment.page + " · PB " + assignment.playback : "未割り当て";
-    label.setAttribute("aria-label", legend + " · フェーダー " + (slot + 1) + " · " + label.title);
+    label.setAttribute("aria-label", legend + " · フェーダー " + (slot + 1) + " · " + (legendMode && canEditDeskLegends() ? "Set Legend" : "Playback View"));
     strip.classList.toggle("selected", flashed);
     label.classList.toggle("on", flashed);
     level.value = input.value + "%" + (flashed ? " · Flash" : "");
+    if (playbackView.open && playbackViewSlot === slot) renderPlaybackView(slot);
   }
+  const playbackView = $("playbackView");
+  let playbackViewSlot = null;
+  function renderPlaybackView(slot) {
+    const {title, level} = deskFaders[slot];
+    const assignment = state.playbackAssignments?.[slot];
+    const picture = state.faderLegends?.[slot]?.img;
+    const image = $("playbackViewPicture");
+    image.hidden = !picture;
+    if (picture && image.getAttribute("src") !== picture) image.src = picture;
+    else if (!picture) image.removeAttribute("src");
+    $("playbackViewLegend").textContent = title.textContent;
+    $("playbackViewFader").textContent = String(slot + 1);
+    $("playbackViewAssignment").textContent = assignment ? "Page " + assignment.page + " · PB " + assignment.playback : "未割り当て";
+    $("playbackViewLevel").textContent = level.value;
+  }
+  function openPlaybackView(slot) {
+    playbackViewSlot = slot;
+    renderPlaybackView(slot);
+    playbackView.showModal();
+  }
+  $("closePlaybackView").addEventListener("click", () => playbackView.close());
+  playbackView.addEventListener("close", () => { playbackViewSlot = null; });
+
   function setDeskFlash(slot, source, pressed) {
     const {held} = deskFaders[slot];
     if (pressed) held.add(source);
