@@ -4,7 +4,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="CODE Mini 1000T Pro用MIDIプレイバック操作とシェイププレビュー">
 <title>CODE Playback Studio</title>
-<link rel="stylesheet" href="studio.css?v=keyframes-1">
+<link rel="stylesheet" href="studio.css?v=color-1">
 <header class="console-header">
   <div class="identity"><small>CODE MINI 1000T PRO</small><h1 id="screenTitle">Go Page</h1></div>
   <div class="launcher-tools">
@@ -63,11 +63,12 @@
           <button type="button" id="shapeCreate">Create</button>
           <button type="button" id="shapePlay">Preview</button>
           <button type="button" id="shapeStop">Stop</button>
+          <button type="button" id="shapeBack">Playbacks</button>
         </div>
         <div id="shapeRecording" class="shape-toolbar controls" hidden>
           <label>Attribute <select id="recordAttribute"></select></label>
-          <label>Value <input id="recordValue" type="range" min="0" max="100" value="100"></label>
-          <output id="recordReadout">100%</output>
+          <label id="recordValueLabel">Value <input id="recordValue" type="range" min="0" max="100" value="100"></label>
+          <output id="recordReadout">100%</output><output id="recordColor" hidden></output>
           <button type="button" id="recordFrame">Add Frame</button>
           <button type="button" id="finishFrames" disabled>Finish Recording Frames</button>
           <button type="button" id="cancelFrames">Cancel</button>
@@ -86,13 +87,16 @@
           <div class="shape-timeline">
             <div class="shape-panel-label">Timeline <output id="shapeReadout">Stopped</output></div>
             <canvas id="shapeGraph" aria-label="キーフレームのタイムライン"></canvas>
-            <div class="shape-panel-label">Fixtures <small>タップした順に並びます</small></div>
-            <div id="shapeFixtures" class="shape-fixtures"></div>
-            <div id="shapeOutput" class="shape-output" aria-label="灯体のプレビュー"></div>
+
           </div>
           <div class="shape-properties">
             <div class="shape-panel-label" id="shapePropertyTitle">Layer</div>
             <div id="shapeFields"></div>
+            <details class="shape-fixture-panel" open>
+              <summary>Fixtures</summary>
+              <div id="shapeFixtures" class="shape-fixtures"></div>
+              <div id="shapeOutput" class="shape-output" aria-label="灯体のプレビュー"></div>
+            </details>
           </div>
         </div>
         <div id="shapeStatus" class="shape-status" role="status"></div>
@@ -144,5 +148,5 @@
     <p id="deskMessage" role="status">MIDI出力 OFF</p>
   </section>
 </main>
-<script type="module" src="studio.mjs?v=keyframes-1"></script>
+<script type="module" src="studio.mjs?v=color-1"></script>
 </html>

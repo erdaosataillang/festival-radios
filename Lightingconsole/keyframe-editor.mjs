@@ -17,6 +17,7 @@ const frameFields = [
   field('midpoint', 'Midpoint %', 1, 99),
   {key:'curve', label:'Curve', options:curves},
 ];
+const colorAttributes = ['Red', 'Green', 'Blue'];
 const allowed = {
   dimmer: ['Intensity'], rgb: ['Red', 'Green', 'Blue'],
   rgbw: ['Red', 'Green', 'Blue', 'White'], custom: [],
@@ -29,6 +30,7 @@ export function mountKeyframeEditor({slot, rate, save, active, onControlsChanged
   const graph = $('shapeGraph');
   const ctx = graph.getContext('2d');
   let fixtures = [], targets = [], config, slotConfig, layerIndex = 0, frameIndex = null;
+  let color = [255, 255, 255];
   let recording = null, scheduled = null, lastBpm = 0, showOutput = false;
   let drag = null;
   const layer = () => config.layers[layerIndex];
@@ -60,7 +62,7 @@ export function mountKeyframeEditor({slot, rate, save, active, onControlsChanged
     const item = layer();
     const list = recording ?? item.frames;
     $('frames').replaceChildren(...list.map((frame, index) =>
-      button('Frame ' + (index + 1) + ' · ' + Math.round(frame.value) + '%', index === frameIndex && recording === null, () => {
+      button('Frame ' + (index + 1) + ' · ' + (frame.rgb ? colorHex(frame.rgb) : Math.round(frame.value) + '%'), index === frameIndex && recording === null, () => {
         if (recording) return;
         frameIndex = index;
         render();
@@ -81,6 +83,7 @@ export function mountKeyframeEditor({slot, rate, save, active, onControlsChanged
       const wrapper = document.createElement('label');
       wrapper.textContent = label;
       const input = document.createElement(options ? 'select' : 'input');
+      input.setAttribute('aria-label', label);
       if (options) selectOption(input, options);
       else if (checkbox) input.type = 'checkbox';
       else Object.assign(input, {type:'number', min, max, step});
@@ -95,6 +98,14 @@ export function mountKeyframeEditor({slot, rate, save, active, onControlsChanged
         write();
         render();
       });
+      if (!options && !checkbox) {
+        const slider = document.createElement('input');
+        Object.assign(slider, {type:'range', min, max, step, value:input.value, disabled:input.disabled});
+        slider.setAttribute('aria-label', label + ' slider');
+        slider.addEventListener('input', () => { input.value = slider.value; });
+        slider.addEventListener('change', () => input.dispatchEvent(new Event('change')));
+        wrapper.append(slider);
+      }
       wrapper.append(input);
       return wrapper;
     }));
@@ -150,7 +161,7 @@ export function mountKeyframeEditor({slot, rate, save, active, onControlsChanged
     const plotWidth = width - 16, plotHeight = height - 16;
     const x = value => 8 + value * plotWidth;
     const y = value => 8 + (1 - value / 100) * plotHeight;
-    ctx.strokeStyle = '#40516b';
+    ctx.strokeStyle = '#53575d';
     ctx.beginPath();
     for (let grid = 0; grid <= 4; grid++) {
       ctx.moveTo(x(grid / 4), 8); ctx.lineTo(x(grid / 4), height - 8);
@@ -165,7 +176,7 @@ export function mountKeyframeEditor({slot, rate, save, active, onControlsChanged
         const point = [x(index / 160), y(sampleFrames(item.frames, phase))];
         if (index) ctx.lineTo(...point); else ctx.moveTo(...point);
       }
-      ctx.strokeStyle = '#89c6ff';
+      ctx.strokeStyle = '#649df0';
       ctx.lineWidth = 2;
       ctx.stroke();
       ctx.lineWidth = 1;
@@ -218,6 +229,8 @@ export function mountKeyframeEditor({slot, rate, save, active, onControlsChanged
     $('shapeCreate').disabled = Boolean(recording);
     $('finishFrames').disabled = !recording?.length;
     $('recordFrame').disabled = (recording?.length ?? 0) >= maxFrames;
+    $('recordAttribute').disabled = Boolean(recording?.length);
+    updateRecordColor();
     renderTree();
     renderFields();
     renderFixtures();
@@ -265,7 +278,19 @@ export function mountKeyframeEditor({slot, rate, save, active, onControlsChanged
     controls();
   });
   on('shapeStop', 'click', stop);
-  selectOption($('recordAttribute'), attributes);
+  function colorHex(rgb) {
+    return '#' + rgb.map(value => value.toString(16).padStart(2, '0')).join('').toUpperCase();
+  }
+  function updateRecordColor() {
+    const useColor = $('recordAttribute').value === 'Color';
+    $('recordValueLabel').hidden = useColor;
+    $('recordReadout').hidden = useColor;
+    $('recordColor').hidden = !useColor;
+    $('recordColor').value = colorHex(color);
+    $('recordColor').style.setProperty('--record-color', colorHex(color));
+  }
+  selectOption($('recordAttribute'), [...attributes, 'Color']);
+  on('recordAttribute', 'change', updateRecordColor);
   on('shapeCreate', 'click', () => {
     stop();
     recording = [];
@@ -276,13 +301,17 @@ export function mountKeyframeEditor({slot, rate, save, active, onControlsChanged
   on('recordValue', 'input', () => { $('recordReadout').value = $('recordValue').value + '%'; });
   on('recordFrame', 'click', () => {
     if (!recording || recording.length >= maxFrames) return;
-    recording.push({value:Number($('recordValue').value)});
+    recording.push($('recordAttribute').value === 'Color' ? {rgb:[...color]} : {value:Number($('recordValue').value)});
     render();
   });
   on('finishFrames', 'click', () => {
     if (!recording?.length) return;
-    config = normalizeShape({fixtures:config.fixtures,
-      layers:[{attribute:$('recordAttribute').value, beats:recording.length, frames:recording}]});
+    const attribute = $('recordAttribute').value;
+    const layers = attribute === 'Color'
+      ? colorAttributes.map((channel, index) => ({attribute:channel, beats:recording.length,
+        frames:recording.map(frame => ({value:frame.rgb[index] / 255 * 100}))}))
+      : [{attribute, beats:recording.length, frames:recording}];
+    config = normalizeShape({fixtures:config.fixtures, layers});
     layerIndex = 0;
     frameIndex = null;
     recording = null;
@@ -360,7 +389,11 @@ export function mountKeyframeEditor({slot, rate, save, active, onControlsChanged
   });
   new ResizeObserver(draw).observe(graph);
   document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
-  return {sync, stop, setFixtures(items) {
+  return {sync, stop, setColor(rgb) {
+    if (!Array.isArray(rgb) || rgb.length !== 3 || rgb.some(value => !Number.isInteger(value) || value < 0 || value > 255)) return;
+    color = [...rgb];
+    updateRecordColor();
+  }, setFixtures(items) {
     const filtered = Array.isArray(items) ? items.filter(item => typeof item?.id === 'string' && typeof item?.name === 'string') : [];
     if (filtered.length === fixtures.length && filtered.every((item, index) =>
       item.id === fixtures[index].id && item.name === fixtures[index].name && item.type === fixtures[index].type)) return;

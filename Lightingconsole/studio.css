@@ -359,39 +359,44 @@ body:has(.page-home:not([hidden])) .identity small { color: #b7c8df; }
   }
 }
 
-.shape-window { background: #242932; }
-.shape-toolbar { padding: 5px 7px; border-bottom: 1px solid #495669; background: #343e51; gap: 5px; }
+
+/* The effect editor fills its workspace, with a frame tree beside the graph and property panel. */
+.console-screen:has(#program:not([hidden])) { grid-template-columns: minmax(0, 1fr); }
+.console-screen:has(#program:not([hidden])) > :is(.desk-sidebar, .command-window) { display: none; }
+#program:not([hidden]) { display: flex; flex-direction: column; gap: 3px; }
+#program .shape-window { order: -1; background: #303133; border-color: #65676b; }
+#program .shape-window > .titlebar { color: #1b1e22; background: linear-gradient(#d6d6d5, #929395); }
+.shape-toolbar { padding: 4px 6px; border-bottom: 1px solid #626468; background: #383a3e; gap: 4px; }
 .shape-toolbar input[type=number] { width: 6ch; }
 .shape-toolbar input[type=range] { max-width: 90px; }
-.shape-editor { display: grid; grid-template-columns: minmax(110px, 1fr) minmax(150px, 2.5fr) minmax(126px, 1.25fr); gap: 1px; background: #566274; }
-.shape-editor > div { background: #202630; min-width: 0; }
-.shape-panel-label { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; padding: 6px; font-size: .75rem; background: #354052; }
-.shape-panel-label small { font-size: .6rem; text-align: right; }
+#recordColor { color: #eee; font-size: .72rem; border-left: 16px solid var(--record-color); padding-inline: 4px; }
+.shape-editor { display: grid; grid-template: "tree plot" auto "tree properties" 1fr / minmax(99px, 34%) minmax(0, 1fr); gap: 1px; background: #5c5d60; }
+.shape-editor > div { background: #303133; min-width: 0; }
+.shape-tree { grid-area: tree; display: flex; flex-direction: column; }
+.shape-timeline { grid-area: plot; }
+.shape-properties { grid-area: properties; }
+.shape-panel-label { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; padding: 5px; font-size: .74rem; background: #44464a; }
 .shape-layer-list, .shape-frame-list, .shape-tree-actions, .shape-fixtures, .shape-output { display: flex; flex-wrap: wrap; gap: 3px; padding: 4px; }
-.shape-layer-list, .shape-frame-list { flex-direction: column; max-height: 170px; overflow: auto; flex-wrap: nowrap; }
-.shape-layer-list button, .shape-frame-list button { text-align: left; min-width: 0; }
-.shape-frame-list button { padding-left: 14px; font-size: .74rem; }
-.shape-editor button { min-height: 29px; padding-block: 3px; }
-.shape-editor button[aria-pressed="true"] { background: #426187; border-color: #a2c5f0; }
-#shapeGraph { display: block; width: 100%; height: 146px; touch-action: none; background: #151c28; }
-#shapeFields { display: grid; gap: 5px; padding: 5px; }
-#shapeFields label { display: grid; gap: 2px; font-size: .72rem; }
-#shapeFields :is(input, select) { width: 100%; min-height: 28px; padding: 1px 3px; }
+.shape-layer-list, .shape-frame-list { flex-direction: column; max-height: 185px; overflow: auto; flex-wrap: nowrap; }
+.shape-layer-list button, .shape-frame-list button { text-align: left; min-width: 0; overflow-wrap: anywhere; }
+.shape-frame-list button { padding-left: 10px; font-size: .7rem; }
+.shape-tree-actions { margin-top: auto; border-top: 1px solid #616266; }
+.shape-editor button, .shape-toolbar button { min-height: 29px; padding: 3px 5px; font-size: .72rem; background: linear-gradient(#56595e, #35373b); border-color: #727377; }
+.shape-editor button[aria-pressed="true"] { color: #17232e; background: linear-gradient(#a5ccdc, #cdebf4); border-color: #a7cfdf; }
+#shapeGraph { display: block; width: 100%; height: clamp(110px, 36vh, 250px); touch-action: none; background: linear-gradient(#292a2c, #3b3c3e); border-bottom: 1px solid #c79845; }
+#shapeFields { display: grid; gap: 2px; padding: 4px; }
+#shapeFields label { display: grid; grid-template-columns: minmax(63px, 1fr) minmax(28px, 1.35fr) minmax(36px, 58px); align-items: center; gap: 3px; font-size: .67rem; }
+#shapeFields :is(input, select) { width: 100%; min-width: 0; min-height: 24px; padding: 1px 3px; font-size: .73rem; }
+#shapeFields :is(input[type=range], input[type=checkbox]) { accent-color: #93b2d8; margin: 0; }
+#shapeFields select { grid-column: 2 / -1; }
 #shapeFields input[type=checkbox] { justify-self: start; width: auto; }
-.shape-fixtures, .shape-output { max-height: 130px; overflow: auto; }
-.shape-output output { display: grid; gap: 2px; padding: 4px; border: 1px solid #45546c; background: #2c3544; font-size: .7rem; }
-.shape-status { min-height: 22px; padding: 4px 7px; color: #b8c9e0; font-size: .75rem; }
-@media (max-width: 780px) {
-  .console-screen:has(#program:not([hidden])) { grid-template-columns: minmax(0, 1fr); }
-  .console-screen:has(#program:not([hidden])) .desk-sidebar, .console-screen:has(#program:not([hidden])) .command-window { grid-column: 1; grid-row: auto; }
-  #program:not([hidden]) { display: flex; flex-direction: column; }
-  #program .shape-window { order: -1; }
+.shape-fixture-panel { margin: 3px; border: 1px solid #65666a; font-size: .7rem; }
+.shape-fixture-panel summary { cursor: pointer; padding: 4px; }
+.shape-fixtures, .shape-output { max-height: 106px; overflow: auto; }
+.shape-output output { display: grid; gap: 2px; padding: 4px; border: 1px solid #60636a; background: #383b40; font-size: .68rem; }
+.shape-status { padding: 3px 6px; color: #c3d1e2; font-size: .72rem; }
+.shape-status:empty { display: none; }
+@media (max-width: 420px) {
+  #shapeFields label { grid-template-columns: minmax(0, 1fr) minmax(38px, 46px); }
+  #shapeFields input[type=range] { display: none; }
 }
-@media (max-width: 430px) {
-  .shape-editor { grid-template-columns: minmax(90px, 1fr) minmax(112px, 1.8fr); }
-  .shape-properties { grid-column: 1 / -1; }
-  #shapeFields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-
-#program:not([hidden]) { display: flex; flex-direction: column; }
-#program .shape-window { order: -1; }

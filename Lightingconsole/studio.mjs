@@ -1,4 +1,4 @@
-import { mountKeyframeEditor } from './keyframe-editor.mjs?v=1';
+import { mountKeyframeEditor } from './keyframe-editor.mjs?v=2';
 import { observeButtonGrid } from './fit-buttons.mjs?v=fit-1';
 import { playbackPage, playbackLevel, readPlayback, readApcFader } from './protocol.mjs?v=apc-faders-1';
 
@@ -469,8 +469,10 @@ const editor = mountKeyframeEditor({
   onControlsChanged: updateSoftkeys,
 });
 function showShape() { editor.sync(); }
+on('shapeBack', 'click', () => openWorkspace('liveDeck'));
 on('shapeSlot', 'change', () => { showShape(); updateSelection(); });
 window.addEventListener('lighting-studio-fixtures', event => editor.setFixtures(event.detail));
+window.addEventListener('lighting-studio-color', event => editor.setColor(event.detail));
 
 showPage(0);
 if (location.hash === '#workspace' || location.href === 'about:srcdoc') {

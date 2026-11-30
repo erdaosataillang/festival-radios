@@ -347,6 +347,30 @@
     font: 700 .625rem/1 ui-monospace, monospace;
     pointer-events: none;
   }
+  .color-body { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 4px; padding: 4px; overflow: clip; }
+  #colorSwatches { min-height: 0; display: grid; overflow: clip; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  #colorSwatches[data-fitted] {
+    grid-template-columns: repeat(var(--fit-columns), minmax(0, 1fr));
+    grid-template-rows: repeat(var(--fit-rows), var(--fit-height));
+    gap: var(--fit-row-gap) var(--fit-column-gap);
+  }
+  #colorSwatches .key {
+    height: auto; min-height: 0; min-width: 0; display: grid; align-items: end; padding: 0;
+    overflow: clip; background: var(--swatch); border-radius: 3px; container-type: size;
+  }
+  #colorSwatches .key[aria-pressed="true"] { box-shadow: inset 0 0 0 2px #fff; }
+  #colorSwatches .key span {
+    display: block; margin: 2px; color: #fff; background: #15171bc4;
+    font-size: min(43cqb, 22cqi, .75rem); text-align: center; overflow: hidden; text-overflow: ellipsis;
+  }
+  .color-mix { display: grid; grid-template-columns: minmax(25px, 15%) minmax(0, 1fr) auto; align-items: center; gap: 5px; font: .68rem ui-monospace, monospace; }
+  #colorPreview { height: 100%; min-height: 25px; border: 1px solid #657083; border-radius: 3px; }
+  .color-channels { display: grid; gap: 2px; }
+  .color-channels label { display: grid; grid-template-columns: 1ch minmax(0, 1fr); align-items: center; gap: 3px; }
+  .color-channels input { margin: 0; width: 100%; height: 15px; }
+  #colorRed { accent-color: #f46d68; }
+  #colorGreen { accent-color: #76d989; }
+  #colorBlue { accent-color: #80b7ff; }
   #playbackView {
     position: absolute; inset: 0 0 auto; z-index: 10; height: 64%; min-height: min(100%, 185px);
     border-color: #66707b; background: #25282c; box-shadow: 0 5px 16px #0009;
@@ -543,6 +567,21 @@
         <div id="fixtureTiles"></div>
       </div>
     </section>
+      <section class="window" id="colorWindow" aria-labelledby="colorTitle" hidden>
+        <div class="wtitle"><span id="colorTitle">Color</span></div>
+        <div class="color-body">
+          <div id="colorSwatches" aria-label="色のプリセット"></div>
+          <div class="color-mix">
+            <div id="colorPreview" aria-hidden="true"></div>
+            <div class="color-channels">
+              <label>R <input type="range" id="colorRed" min="0" max="255" value="255" aria-label="Red"></label>
+              <label>G <input type="range" id="colorGreen" min="0" max="255" value="255" aria-label="Green"></label>
+              <label>B <input type="range" id="colorBlue" min="0" max="255" value="255" aria-label="Blue"></label>
+            </div>
+            <output id="colorHex">#FFFFFF</output>
+          </div>
+        </div>
+      </section>
       <section class="window" id="playbackView" aria-labelledby="playbackViewTitle" hidden>
         <div class="wtitle">
           <span id="playbackViewTitle">Playback View</span>
@@ -597,12 +636,13 @@
             <button type="button" class="key" id="btnOtherMenu" aria-controls="otherMenu"><span class="command-letter" aria-hidden="true">F</span>Open Other Menu</button>
           </div>
           <div class="command-keys" id="workspaceMenu" hidden>
-            <button type="button" class="key" id="workspaceFixture" aria-pressed="false" aria-controls="fixtureWindow"><span class="command-letter" aria-hidden="true">A</span>Fixture</button>
-            <button type="button" class="key on" id="workspaceGo" aria-pressed="true" aria-controls="goWorkspace"><span class="command-letter" aria-hidden="true">B</span>Go Page</button>
-            <button type="button" class="key" id="workspaceMonitor" aria-pressed="false" aria-controls="monitorWindow"><span class="command-letter" aria-hidden="true">C</span>MIDI Monitor</button>
-            <button type="button" class="key" id="btnPatch" aria-pressed="false" aria-controls="patchWindow"><span class="command-letter" aria-hidden="true">D</span>Patch</button>
-            <button type="button" class="key" id="workspaceStudio" aria-pressed="false" aria-controls="studioWorkspace"><span class="command-letter" aria-hidden="true">E</span>Playback Studio</button>
-            <button type="button" class="key" data-menu-back><span class="command-letter" aria-hidden="true">F</span>Back</button>
+            <button type="button" class="key" id="workspaceColor" aria-pressed="false" aria-controls="colorWindow"><span class="command-letter" aria-hidden="true">A</span>Color</button>
+            <button type="button" class="key" id="workspaceFixture" aria-pressed="false" aria-controls="fixtureWindow"><span class="command-letter" aria-hidden="true">B</span>Fixture</button>
+            <button type="button" class="key on" id="workspaceGo" aria-pressed="true" aria-controls="goWorkspace"><span class="command-letter" aria-hidden="true">C</span>Go Page</button>
+            <button type="button" class="key" id="workspaceMonitor" aria-pressed="false" aria-controls="monitorWindow"><span class="command-letter" aria-hidden="true">D</span>MIDI Monitor</button>
+            <button type="button" class="key" id="btnPatch" aria-pressed="false" aria-controls="patchWindow"><span class="command-letter" aria-hidden="true">E</span>Patch</button>
+            <button type="button" class="key" id="workspaceStudio" aria-pressed="false" aria-controls="studioWorkspace"><span class="command-letter" aria-hidden="true">F</span>Playback Studio</button>
+            <button type="button" class="key" data-menu-back><span class="command-letter" aria-hidden="true">G</span>Back</button>
           </div>
           <div class="command-keys" id="otherMenu" hidden>
             <button type="button" class="key" id="btnShows"><span class="command-letter" aria-hidden="true">A</span>Shows</button>
@@ -1540,7 +1580,7 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
   async function loadStudio(frame) {
     frame.dataset.loading = 'true';
     try {
-      const response = await fetch('./studio.html?v=keyframes-1');
+      const response = await fetch('./studio.html?v=color-1');
       if (!response.ok) throw new Error('Studio unavailable');
       frame.srcdoc = await response.text();
       $("studioLoadError").hidden = true;
@@ -1553,7 +1593,7 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
   function showMode(mode) { return mode === "console" ? "console" : "gopage"; }
   const panes = {
     goWorkspace: "workspaceGo", studioWorkspace: "workspaceStudio",
-    patchWindow: "btnPatch", monitorWindow: "workspaceMonitor", fixtureWindow: "workspaceFixture",
+    patchWindow: "btnPatch", monitorWindow: "workspaceMonitor", fixtureWindow: "workspaceFixture", colorWindow: "workspaceColor",
   };
   const desk = document.querySelector(".workspace-desk");
   const paneButtonSizes = ["small", "medium", "large"];
@@ -2271,8 +2311,40 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     if (size) root.dataset.buttonSize = size;
     else delete root.dataset.buttonSize;
   }
+  const colorChannels = ["colorRed", "colorGreen", "colorBlue"].map($);
+  const colorSwatches = [
+    ["White", "FFFFFF"], ["Red", "FF0000"], ["Orange", "FF8000"], ["Amber", "FFBF00"],
+    ["Yellow", "FFFF00"], ["Lime", "A0FF00"], ["Green", "00FF00"], ["Cyan", "00FFFF"],
+    ["Blue", "0000FF"], ["Violet", "8000FF"], ["Magenta", "FF00FF"], ["Pink", "FF508C"],
+  ].map(([name, hex]) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "key";
+    button.style.setProperty("--swatch", "#" + hex);
+    const label = document.createElement("span");
+    label.textContent = name;
+    button.append(label);
+    button.addEventListener("click", () => {
+      colorChannels.forEach((input, index) => { input.value = parseInt(hex.slice(index * 2, index * 2 + 2), 16); });
+      syncStudioColor();
+    });
+    $("colorSwatches").append(button);
+    return {button, hex};
+  });
+  observeButtonGrid($("colorSwatches"), $("colorWindow"), [68, 44]);
+  function syncStudioColor() {
+    const rgb = colorChannels.map(input => input.valueAsNumber);
+    const hex = rgb.map(value => value.toString(16).padStart(2, "0")).join("").toUpperCase();
+    $("colorPreview").style.backgroundColor = "#" + hex;
+    $("colorHex").value = "#" + hex;
+    for (const swatch of colorSwatches) swatch.button.setAttribute("aria-pressed", String(swatch.hex === hex));
+    studioFrame.contentWindow?.dispatchEvent(new CustomEvent("lighting-studio-color", {detail: rgb}));
+  }
+  colorChannels.forEach(input => input.addEventListener("input", syncStudioColor));
   const studioFrame = $("studioFrame");
   studioFrame.addEventListener("load", syncStudioButtonSize);
+  studioFrame.addEventListener("load", syncStudioColor);
+  syncStudioColor();
   function syncStudioFixtures() {
     if (!ready || !studioVisible) return;
     studioFrame.contentWindow?.dispatchEvent(new CustomEvent("lighting-studio-fixtures", {detail: state.patch}));

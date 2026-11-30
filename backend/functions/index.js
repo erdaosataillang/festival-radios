@@ -90,7 +90,7 @@ exports.lightingShowApi = onRequest({
       (revision !== null && (!Number.isInteger(revision) || revision < 1))) {
    fail(400, 'ショーファイルの形式を確認してください。');
   }
-  const paneIds = new Set(['fixtureWindow', 'goWorkspace', 'studioWorkspace', 'patchWindow', 'monitorWindow']);
+  const paneIds = new Set(['fixtureWindow', 'goWorkspace', 'studioWorkspace', 'patchWindow', 'monitorWindow', 'colorWindow']);
   function cleanLayout(layout) {
    if (!Array.isArray(layout) || layout.length > paneIds.size ||
        layout.some(pane => !pane || !paneIds.has(pane.id) || typeof pane.wide !== 'boolean' ||
