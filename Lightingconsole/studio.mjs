@@ -1,5 +1,6 @@
+import { mountKeyframeEditor } from './keyframe-editor.mjs?v=1';
 import { observeButtonGrid } from './fit-buttons.mjs?v=fit-1';
-import { playbackPage, playbackLevel, readPlayback, shapeValue, readApcFader } from './protocol.mjs?v=apc-faders-1';
+import { playbackPage, playbackLevel, readPlayback, readApcFader } from './protocol.mjs?v=apc-faders-1';
 
 const element = id => document.getElementById(id);
 const on = (id, event, handler) => element(id).addEventListener(event, handler);
@@ -264,6 +265,7 @@ on('editLegends', 'click', () => {
   element('pageGrid').classList.toggle('editing', editing);
 });
 function showScreen(home, target) {
+  if (home) editor.stop();
   element('pageHome').hidden = !home;
   element('operationDesk').hidden = home;
   element('homeJump').hidden = home;
@@ -294,7 +296,7 @@ function attachApcInput() {
   element('apcStatus').value = apcInput ? 'APC入力待機中' : 'APC入力未選択';
 }
 on('apcIn', 'change', attachApcInput);
-window.addEventListener('lighting-studio-suspend', disarm);
+window.addEventListener('lighting-studio-suspend', () => { disarm(); editor.stop(); });
 
 function refreshPorts() {
   for (const [id, ports] of [['midiIn', access.inputs], ['apcIn', access.inputs], ['midiOut', access.outputs]]) {
@@ -356,6 +358,7 @@ on('arm', 'change', () => {
 });
 const workspaceButtons = document.querySelectorAll('[data-workspace]');
 function openWorkspace(id) {
+  if (id !== 'program') editor.stop();
   workspace = id;
   for (const button of workspaceButtons) {
     const active = button.dataset.workspace === id;
@@ -458,85 +461,19 @@ for (let index = 0; index < settings.rates.length; index++) {
   element('rates').append(tile);
 }
 
-const shape = () => slotSettings(Number(element('shapeSlot').value));
-let phase = 0;
-let running = false;
-let lastFrame = null;
-function showShape() {
-  phase = 0;
-  lastFrame = null;
-  element('bpm').value = shape().bpm;
-  showFrames();
-}
-function showFrames() {
-  const config = shape();
-  const container = element('frames');
-  container.replaceChildren();
-  config.frames.forEach((value, index) => {
-    const row = document.createElement('div');
-    row.className = 'frame';
-    const label = document.createElement('label');
-    label.textContent = 'Frame ' + (index + 1);
-    label.htmlFor = 'frame-' + index;
-    const slider = document.createElement('input');
-    slider.type = 'range';
-    slider.id = label.htmlFor;
-    slider.value = value;
-    const display = document.createElement('output');
-    display.value = value + '%';
-    const remove = document.createElement('button');
-    remove.textContent = '削除';
-    remove.setAttribute('aria-label', label.textContent + 'を削除');
-    remove.disabled = config.frames.length <= 2;
-    slider.addEventListener('input', () => {
-      config.frames[index] = Number(slider.value);
-      display.value = slider.value + '%';
-    });
-    slider.addEventListener('change', save);
-    remove.addEventListener('click', () => {
-      config.frames.splice(index, 1);
-      save();
-      showFrames();
-    });
-    row.append(label, slider, display, remove);
-    container.append(row);
-  });
-  element('addFrame').disabled = config.frames.length >= 8;
-  updateSoftkeys();
-}
+const editor = mountKeyframeEditor({
+  slot: () => slotSettings(selectedSlot()),
+  rate: config => config.rate === '' ? 100 : Math.max(0, Math.min(200, Number(settings.rates[Number(config.rate)]) || 0)),
+  save,
+  active: () => workspace === 'program' && !element('operationDesk').hidden && !window.frameElement?.closest('[hidden]'),
+  onControlsChanged: updateSoftkeys,
+});
+function showShape() { editor.sync(); }
 on('shapeSlot', 'change', () => { showShape(); updateSelection(); });
-on('bpm', 'change', () => {
-  const input = element('bpm');
-  shape().bpm = Math.max(1, Math.min(400, Math.round(input.valueAsNumber || 120)));
-  input.value = shape().bpm;
-  save();
-});
-on('addFrame', 'click', () => { shape().frames.push(50); save(); showFrames(); });
-on('shapePlay', 'click', () => {
-  running = !running;
-  lastFrame = null;
-  element('shapePlay').textContent = running ? '一時停止' : '再生';
-  updateSoftkeys();
-});
-function animate(now) {
-  const config = shape();
-  const rate = config.rate === '' ? 100 : settings.rates[Number(config.rate)];
-  const effectiveBpm = config.bpm * rate / 100;
-  if (running && lastFrame !== null) {
-    phase = (phase + Math.min(now - lastFrame, 100) * effectiveBpm / (60000 * config.frames.length)) % 1;
-  }
-  lastFrame = running ? now : null;
-  const level = Math.round(shapeValue(config.frames, phase));
-  const width = level + '%';
-  if (element('shapeMeter').style.width !== width) element('shapeMeter').style.width = width;
-  const summary = width + ' · ' + Number(effectiveBpm.toFixed(1)) + ' BPM';
-  if (element('shapeReadout').value !== summary) element('shapeReadout').value = summary;
-  requestAnimationFrame(animate);
-}
+window.addEventListener('lighting-studio-fixtures', event => editor.setFixtures(event.detail));
 
 showPage(0);
 if (location.hash === '#workspace' || location.href === 'about:srcdoc') {
   showScreen(false, 'liveDeck');
   element('homeJump').hidden = true;
 }
-requestAnimationFrame(animate);

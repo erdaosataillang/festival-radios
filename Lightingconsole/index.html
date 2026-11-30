@@ -1540,7 +1540,7 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
   async function loadStudio(frame) {
     frame.dataset.loading = 'true';
     try {
-      const response = await fetch('./studio.html?v=fit-1');
+      const response = await fetch('./studio.html?v=keyframes-1');
       if (!response.ok) throw new Error('Studio unavailable');
       frame.srcdoc = await response.text();
       $("studioLoadError").hidden = true;
@@ -1624,6 +1624,7 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     if (monitorWindow.hidden) bindMonitor(null);
     else refreshMonitor();
     if (!patchWindow.hidden) renderPatch();
+    else if (studioVisible) syncStudioFixtures();
     if (!$("fixtureWindow").hidden) renderFixtures();
     $("commandTitle").textContent = state.mode === "console" ? "Workspace Menu" : "Go Page Menu";
     render();
@@ -2272,6 +2273,11 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
   }
   const studioFrame = $("studioFrame");
   studioFrame.addEventListener("load", syncStudioButtonSize);
+  function syncStudioFixtures() {
+    if (!ready || !studioVisible) return;
+    studioFrame.contentWindow?.dispatchEvent(new CustomEvent("lighting-studio-fixtures", {detail: state.patch}));
+  }
+  studioFrame.addEventListener("load", syncStudioFixtures);
   function openStudioShapes() {
     if (!studioVisible) return;
     const shapesButton = studioFrame.contentDocument?.querySelector('#operationDesk:not([hidden]) [data-workspace="program"]');
@@ -2427,6 +2433,7 @@ import {readApcPhysicalFader, readApcTrackKey, readApcSoftKeyPress} from "./prot
     updatePatchType();
   }
   function renderPatch() {
+    if (studioVisible) syncStudioFixtures();
     const rows = $("patchRows");
     rows.replaceChildren();
     $("patchShow").textContent = meta.names[meta.current] + " · " + state.patch.length + " 台";

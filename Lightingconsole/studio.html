@@ -4,7 +4,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="CODE Mini 1000T Pro用MIDIプレイバック操作とシェイププレビュー">
 <title>CODE Playback Studio</title>
-<link rel="stylesheet" href="studio.css?v=fit-1">
+<link rel="stylesheet" href="studio.css?v=keyframes-1">
 <header class="console-header">
   <div class="identity"><small>CODE MINI 1000T PRO</small><h1 id="screenTitle">Go Page</h1></div>
   <div class="launcher-tools">
@@ -56,12 +56,46 @@
         </div>
       </section>
       <section class="window shape-window" aria-labelledby="shapeTitle">
-        <h2 class="titlebar" id="shapeTitle">Key Frame Shapes</h2>
-        <div class="window-body">
-          <div class="controls"><label>Playback <select id="shapeSlot"></select></label><label>BPM <input id="bpm" type="number" value="120" min="1" max="400"></label><button id="shapePlay">再生</button></div>
-          <div id="frames"></div>
-          <div class="shape-footer"><button id="addFrame">フレームを追加</button><div class="meter"><div id="shapeMeter"></div></div><output id="shapeReadout">0%</output></div>
+        <h2 class="titlebar" id="shapeTitle">Effect Editor · Key Frame Shapes</h2>
+        <div class="shape-toolbar controls">
+          <label>Playback <select id="shapeSlot"></select></label>
+          <label>BPM <input id="bpm" type="number" value="120" min="1" max="400"></label>
+          <button type="button" id="shapeCreate">Create</button>
+          <button type="button" id="shapePlay">Preview</button>
+          <button type="button" id="shapeStop">Stop</button>
         </div>
+        <div id="shapeRecording" class="shape-toolbar controls" hidden>
+          <label>Attribute <select id="recordAttribute"></select></label>
+          <label>Value <input id="recordValue" type="range" min="0" max="100" value="100"></label>
+          <output id="recordReadout">100%</output>
+          <button type="button" id="recordFrame">Add Frame</button>
+          <button type="button" id="finishFrames" disabled>Finish Recording Frames</button>
+          <button type="button" id="cancelFrames">Cancel</button>
+        </div>
+        <div class="shape-editor">
+          <div class="shape-tree">
+            <div class="shape-panel-label">Layers / Frames</div>
+            <div id="shapeLayers" class="shape-layer-list"></div>
+            <div id="frames" class="shape-frame-list"></div>
+            <div class="shape-tree-actions">
+              <button type="button" id="addShapeLayer" aria-label="Add Layer">+ Layer</button>
+              <button type="button" id="addFrame">+ Frame</button>
+              <button type="button" id="removeShapeItem" aria-label="Delete Selected">Delete</button>
+            </div>
+          </div>
+          <div class="shape-timeline">
+            <div class="shape-panel-label">Timeline <output id="shapeReadout">Stopped</output></div>
+            <canvas id="shapeGraph" aria-label="キーフレームのタイムライン"></canvas>
+            <div class="shape-panel-label">Fixtures <small>タップした順に並びます</small></div>
+            <div id="shapeFixtures" class="shape-fixtures"></div>
+            <div id="shapeOutput" class="shape-output" aria-label="灯体のプレビュー"></div>
+          </div>
+          <div class="shape-properties">
+            <div class="shape-panel-label" id="shapePropertyTitle">Layer</div>
+            <div id="shapeFields"></div>
+          </div>
+        </div>
+        <div id="shapeStatus" class="shape-status" role="status"></div>
       </section>
     </div>
     <section class="window midi-window" id="midi" hidden aria-labelledby="midiTitle">
@@ -110,5 +144,5 @@
     <p id="deskMessage" role="status">MIDI出力 OFF</p>
   </section>
 </main>
-<script type="module" src="studio.mjs?v=fit-1"></script>
+<script type="module" src="studio.mjs?v=keyframes-1"></script>
 </html>

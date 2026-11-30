@@ -97,7 +97,6 @@ main { max-width: 1700px; margin: auto; display: grid; gap: 10px; padding: 10px;
 .shape-footer { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; margin-top: 8px; }
 #shapeReadout { min-width: 15ch; text-align: right; font-size: .8125rem; }
 .meter { background: #12141d; border: 1px solid #485779; height: 12px; overflow: hidden; }
-#shapeMeter { height: 100%; background: var(--blue); width: 0; }
 
 #activePage { color: var(--gold); min-width: 8ch; text-align: right; font-size: .875rem; }
 .page-controls { padding: 7px 10px; justify-content: flex-end; background: #191b26; }
@@ -359,3 +358,40 @@ body:has(.page-home:not([hidden])) .identity small { color: #b7c8df; }
     grid-template-rows: auto minmax(0, 1fr);
   }
 }
+
+.shape-window { background: #242932; }
+.shape-toolbar { padding: 5px 7px; border-bottom: 1px solid #495669; background: #343e51; gap: 5px; }
+.shape-toolbar input[type=number] { width: 6ch; }
+.shape-toolbar input[type=range] { max-width: 90px; }
+.shape-editor { display: grid; grid-template-columns: minmax(110px, 1fr) minmax(150px, 2.5fr) minmax(126px, 1.25fr); gap: 1px; background: #566274; }
+.shape-editor > div { background: #202630; min-width: 0; }
+.shape-panel-label { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; padding: 6px; font-size: .75rem; background: #354052; }
+.shape-panel-label small { font-size: .6rem; text-align: right; }
+.shape-layer-list, .shape-frame-list, .shape-tree-actions, .shape-fixtures, .shape-output { display: flex; flex-wrap: wrap; gap: 3px; padding: 4px; }
+.shape-layer-list, .shape-frame-list { flex-direction: column; max-height: 170px; overflow: auto; flex-wrap: nowrap; }
+.shape-layer-list button, .shape-frame-list button { text-align: left; min-width: 0; }
+.shape-frame-list button { padding-left: 14px; font-size: .74rem; }
+.shape-editor button { min-height: 29px; padding-block: 3px; }
+.shape-editor button[aria-pressed="true"] { background: #426187; border-color: #a2c5f0; }
+#shapeGraph { display: block; width: 100%; height: 146px; touch-action: none; background: #151c28; }
+#shapeFields { display: grid; gap: 5px; padding: 5px; }
+#shapeFields label { display: grid; gap: 2px; font-size: .72rem; }
+#shapeFields :is(input, select) { width: 100%; min-height: 28px; padding: 1px 3px; }
+#shapeFields input[type=checkbox] { justify-self: start; width: auto; }
+.shape-fixtures, .shape-output { max-height: 130px; overflow: auto; }
+.shape-output output { display: grid; gap: 2px; padding: 4px; border: 1px solid #45546c; background: #2c3544; font-size: .7rem; }
+.shape-status { min-height: 22px; padding: 4px 7px; color: #b8c9e0; font-size: .75rem; }
+@media (max-width: 780px) {
+  .console-screen:has(#program:not([hidden])) { grid-template-columns: minmax(0, 1fr); }
+  .console-screen:has(#program:not([hidden])) .desk-sidebar, .console-screen:has(#program:not([hidden])) .command-window { grid-column: 1; grid-row: auto; }
+  #program:not([hidden]) { display: flex; flex-direction: column; }
+  #program .shape-window { order: -1; }
+}
+@media (max-width: 430px) {
+  .shape-editor { grid-template-columns: minmax(90px, 1fr) minmax(112px, 1.8fr); }
+  .shape-properties { grid-column: 1 / -1; }
+  #shapeFields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+#program:not([hidden]) { display: flex; flex-direction: column; }
+#program .shape-window { order: -1; }
