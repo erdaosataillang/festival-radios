@@ -104,7 +104,7 @@ LMC側の `receipt-authorize.html` と、専用API `receiptApi` をPKCE S256の�
 
 数量・税抜単価から明細金額を算出し、税率0/8/10%を選択できます。数量は小数点以下3桁まで、明細と税額の円未満は切り捨て。ブラウザとAPIは同じ整数計算処理を使います。明細は25行までのA4・1ページです。例の59091円に10%を加えると税込65000円になります。口座番号は文字列で保存し先頭のゼロを保持します。
 
-請求書の下書きは `receiptUsers/{uid}/invoiceDrafts`、発行済みは `receiptUsers/{uid}/invoices` に保存します。領収書の記録とは分離し、監査ログにはdocumentTypeを付けます。請求書専用の認証チャレンジを領収書の発行に流用できません。認証用ページはLMCリポジトリ内の `invoice-authorize.html` です。見本に含まれる個人情報・口座・印影は公開ソースに含めません。
+請求書の下書きは `receiptUsers/{uid}/invoiceDrafts`、発行済みは `receiptUsers/{uid}/invoices` に保存します。領収書の記録とは分離し、監査ログにはdocumentTypeを付けます。請求書専用の認証チャレンジを領収書の発行に流用できません。ログインは `https://account.urakatabu.com/` を共通入口とし、`client_id=invoice` とPKCEを付けて引き継ぎます。見本に含まれる個人情報・口座・印影は公開ソースに含めません。
 
 ## MG12 practice hosting
 

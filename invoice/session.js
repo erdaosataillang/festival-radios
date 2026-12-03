@@ -2,7 +2,7 @@ import '../assets/account-header.js?v=lmc-dialog-1';
 import { setupSealLibrary } from '../assets/seal-library.js';
 const API='https://asia-northeast1-urakata-app.cloudfunctions.net/receiptApi';
 const REDIRECT='https://app.urakatabu.com/invoice/';
-const AUTHORIZE='https://lmc-mobile.sorairosystem.com/invoice-authorize.html';
+const AUTHORIZE='https://account.urakatabu.com/';
 let pendingLoginToken;
 let auth,fb,profile=null,passkeys=0,issuer=null,savedSeal=null;
 const el=id=>document.getElementById(id);

@@ -74,6 +74,33 @@
               "value": "no-cache"
             }
           ]
+        },
+        {
+          "source": "/{invoice,recipt,stage-plan,festival-radios}{,/,/index.html}",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "no-cache"
+            }
+          ]
+        },
+        {
+          "source": "/{invoice,recipt,stage-plan}/session.js",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "no-cache"
+            }
+          ]
+        },
+        {
+          "source": "/festival-radios/config.js",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "no-cache"
+            }
+          ]
         }
       ]
     }

@@ -3,7 +3,7 @@ import '../assets/account-header.js?v=lmc-dialog-1';
 const apiBase='https://asia-northeast1-urakata-app.cloudfunctions.net/receiptApi';
 const hosted=location.origin==='https://urakata-stage-plan.web.app';
 const redirect=hosted?'https://urakata-stage-plan.web.app/stage-plan/':'https://app.urakatabu.com/stage-plan/';
-const authorize='https://lmc-mobile.sorairosystem.com/stage-authorize.html';
+const authorize='https://account.urakatabu.com/';
 const storageKey='stage-plan-login';
 const el=id=>document.getElementById(id);
 let auth, sdk, checking=false;
