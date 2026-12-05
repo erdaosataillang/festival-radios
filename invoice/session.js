@@ -17,7 +17,7 @@ function showAuthStatus(message, pending = false, retry = false) {
 function updateAccountHeader(){
  document.querySelector('urakata-account').setProfile(profile,{login,logout:()=>el('logout-receipt').click()});
 }
-function lock(message){profile=null;issuer=null;savedSeal=null;if(el('issuer-dialog')?.open)el('issuer-dialog').close();document.body.classList.remove('authenticated');sealLibrary.clear();updateAccountHeader();showAuthStatus(message);}
+function lock(message){el('add-past-invoice').hidden=true;if(el('past-invoice-dialog').open)el('past-invoice-dialog').close();profile=null;issuer=null;savedSeal=null;if(el('issuer-dialog')?.open)el('issuer-dialog').close();document.body.classList.remove('authenticated');sealLibrary.clear();updateAccountHeader();showAuthStatus(message);}
 async function api(path,body){
  const headers={'Content-Type':'application/json'};if(path!=='/auth/exchange'&&auth?.currentUser)headers.Authorization='Bearer '+await auth.currentUser.getIdToken();
  const controller = new AbortController();
@@ -61,7 +61,7 @@ function editIssuer(){
  el('profileIssuerAddress').value=issuer?.address||'';el('profileIssuerPhone').value=issuer?.phone||'';for(const key of ['name','branch','type','number','holder'])el('bank-'+key).value=issuer?.bank?.[key]||(key==='type'?'普通':'');
  el('bank-branch-code').value = issuer?.bank?.branch?.match(/[（(](\d{3})[）)]$/)?.[1] || '';
  el('bank-lookup-status').textContent = '';
- el('issuer-dialog-status').textContent='';el('issuer-dialog-close').hidden=!issuer?.bank?.number;el('issuer-dialog-logout').hidden=Boolean(issuer?.bank?.number);
+ el('issuer-dialog-status').textContent='';el('issuer-dialog-close').hidden=false;el('issuer-dialog-logout').hidden=Boolean(issuer?.bank?.number);
  if(!el('issuer-dialog').open)el('issuer-dialog').showModal();
 }
 async function refreshHistory(){
@@ -76,7 +76,7 @@ el('issuer-profile-form').onsubmit=async event=>{
  try{const result=await api('/issuer',{issuer:{name:el('profileIssuerName').value,address:el('profileIssuerAddress').value,phone:formatIssuerPhone(el('profileIssuerPhone').value),bank:Object.fromEntries(['name','branch','type','number','holder'].map(key=>[key,el('bank-'+key).value]))},version:issuer?.version??null});issuer=result.issuer;applyIssuer();el('issuer-dialog').close();}
  catch(error){el('issuer-dialog-status').textContent=error.message;}finally{button.disabled=false;}
 };
-el('issuer-dialog').addEventListener('cancel',event=>{if(!issuer?.bank?.number)event.preventDefault()});
+
 el('edit-issuer').onclick=editIssuer;el('issuer-dialog-close').onclick=()=>el('issuer-dialog').close();
 el('issuer-dialog-logout').onclick=async()=>{await fb.signOut(auth);location.reload()};
 async function registerPasskey(){
@@ -105,7 +105,7 @@ async function authorizeIssue(blob,receipt){
  if(!result.ok||result.pdfHash!==pdfHash)throw new Error('発行確認に失敗しました。');
  refreshHistory().catch(()=>{});return result;
 }
-window.receiptSession={get profile(){return profile},get issuer(){return issuer},authorizeIssue,login,saveDraft,nextInvoiceNumber:async()=> (await api('/invoices/next-number')).number,refreshHistory,editIssuer,applyIssuer};
+window.receiptSession={get profile(){return profile},get issuer(){return issuer},authorizeIssue,login,saveDraft,addPastInvoice:document=>api('/invoices/past',{document}),nextInvoiceNumber:async()=> (await api('/invoices/next-number')).number,refreshHistory,editIssuer,applyIssuer};
 updateAccountHeader();
 el('login-receipt').onclick=login;el('register-passkey').onclick=registerPasskey;
 el('logout-receipt').onclick=async()=>{await fb.signOut(auth);location.reload()};
@@ -149,14 +149,14 @@ async function start(){
   pendingLoginToken = undefined;
  }
  if(!auth.currentUser){lock('登録済みの裏方アカウントでログインしてください。');return;}
- const result=await api('/me');profile=result.profile;updateAccountHeader();passkeys=result.passkeys;issuer=result.issuer;savedSeal=result.seal;sealLibrary.load(savedSeal);describePasskeys();showAuthStatus('ログインしました。');document.body.classList.add('authenticated');
+ const result=await api('/me');profile=result.profile;el('add-past-invoice').hidden=!profile.admin;updateAccountHeader();passkeys=result.passkeys;issuer=result.issuer;savedSeal=result.seal;sealLibrary.load(savedSeal);describePasskeys();showAuthStatus('ログインしました。');document.body.classList.add('authenticated');
  const linkedDocument = issuedId();
  if (linkedDocument) {
   observeSession();
   await openIssuedDocument(linkedDocument);
   return;
  }
- if(issuer)applyIssuer();if(!issuer?.bank?.number)editIssuer();
+ if(issuer)applyIssuer();
  window.dispatchEvent(new Event('receipt-auth-ready'));
  refreshHistory().catch(()=>{el('cloud-history-status').textContent='履歴を読み込めませんでした。「再読み込み」を押してください。'});
  observeSession();
@@ -187,6 +187,8 @@ async function refreshSession() {
    location.reload();
    return;
   }
+  profile=current.profile;el('add-past-invoice').hidden=!profile.admin;
+  if(!profile.admin&&el('past-invoice-dialog').open)el('past-invoice-dialog').close();
   passkeys = current.passkeys;
   describePasskeys();
   if (current.issuer?.version !== issuer?.version) {

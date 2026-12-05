@@ -2,6 +2,7 @@
 const {randomBytes,createHash,timingSafeEqual}=require('node:crypto');
 const receiptData=require('./receipt-data');
 const invoiceData=require('./invoice-data');
+const {pastInvoice}=require('./past-invoice');
 const APP='https://app.urakatabu.com',ACCOUNT='https://lmc-mobile.sorairosystem.com',REDIRECT=APP+'/recipt/',RP='app.urakatabu.com';
 const STAGE_HOST='https://urakata-stage-plan.web.app';
 const CLIENTS={receipt:REDIRECT,invoice:APP+'/invoice/',stage:APP+'/stage-plan/','stage-hosted':STAGE_HOST+'/stage-plan/'};
@@ -73,7 +74,7 @@ function createHandler({auth,db,Timestamp,webauthn,now=()=>Date.now()}){
    }
    if(origin===STAGE_HOST)fail(403,'裏方部アプリから操作してください。');
    const refs=credentials(user.uid);
-   if(req.method==='GET'&&req.path==='/me'){const [keys,issuer,seal]=await Promise.all([refs.limit(10).get(),registeredIssuer(user.uid),sealRef(user.uid).get()]);res.json({profile:{id:user.uid,name:user.name,icon:user.icon},passkeys:keys.size,issuer,seal:seal.exists?{...seal.data(),updatedAt:seal.get('updatedAt').toMillis()}:null});return;}
+   if(req.method==='GET'&&req.path==='/me'){const [keys,issuer,seal]=await Promise.all([refs.limit(10).get(),registeredIssuer(user.uid),sealRef(user.uid).get()]);res.json({profile:{id:user.uid,name:user.name,icon:user.icon,admin:user.admin},passkeys:keys.size,issuer,seal:seal.exists?{...seal.data(),updatedAt:seal.get('updatedAt').toMillis()}:null});return;}
    if(origin!==APP)fail(403,'裏方部アプリから操作してください。');
    if(req.path==='/seal'&&req.method==='GET'){
     const seal=await sealRef(user.uid).get();res.json({seal:seal.exists?{...seal.data(),updatedAt:seal.get('updatedAt').toMillis()}:null});return;
@@ -126,7 +127,7 @@ function createHandler({auth,db,Timestamp,webauthn,now=()=>Date.now()}){
    if (req.method === 'GET' && issuedMatch) {
     const type=issuedMatch[1]?'invoice':'receipt',collection=issuedMatch[1]?'invoices':'receipts';
     let record = await records(user.uid, collection).doc(issuedMatch[2]).get();
-    if(!record.exists&&user.admin){
+    if(!record.exists&&(user.admin||type==='invoice')){
      const issuance=await db.doc('receiptIssuances/'+issuedMatch[2]).get();
      const owner=issuance.get('uid');
      if(!issuance.exists||issuance.get('documentType')!==type||typeof owner!=='string'||!owner||owner.includes('/'))fail(404,'この発行記録を閲覧できません。');
@@ -148,7 +149,27 @@ function createHandler({auth,db,Timestamp,webauthn,now=()=>Date.now()}){
     await db.runTransaction(async t=>{const issuer=await t.get(issuerRef(user.uid)),draft=await t.get(ref);if(!issuer.exists||issuer.get('version')!==registered.version)fail(409,'発行者情報が更新されました。再読み込みしてください。');const data={uid:user.uid,receipt,updatedAt};if(draft.exists)t.update(ref,data);else t.create(ref,data);});
     res.json({ok:true,id:ref.id});return;
    }
-   if(['/history','/invoices/history'].includes(req.path)&&req.method==='GET'){
+   if(req.path==='/invoices/past'&&req.method==='POST'){
+    if(!user.admin)fail(403,'過去の請求書を追加できるのは管理者だけです。');
+    const document=pastInvoice(body.document,now());
+    const ref=db.doc('pastInvoices/'+hash(JSON.stringify([document.issuer,document.number,document.date,document.recipient])));
+    await db.runTransaction(async t=>{
+     if((await t.get(ref)).exists)fail(409,'同じ発行者・番号・発行日・宛先の請求書は登録済みです。');
+     t.create(ref,{document,createdBy:user.uid,actorName:user.name,createdAt:Timestamp.fromMillis(now()),issuedAt:Timestamp.fromMillis(Date.parse(document.date+'T00:00:00+09:00'))});
+    });
+    res.json({ok:true,id:ref.id});return;
+   }
+   if(req.path==='/invoices/history'&&req.method==='GET'){
+    const [issued,past,drafts]=await Promise.all([
+     db.collectionGroup('invoices').orderBy('issuedAt','desc').limit(100).get(),
+     db.collection('pastInvoices').orderBy('issuedAt','desc').limit(100).get(),
+     records(user.uid,'invoiceDrafts').orderBy('updatedAt','desc').limit(100).get()
+    ]);
+    const publicRows=[...issued.docs.filter(s=>s.get('documentType')==='invoice').map(s=>({id:s.id,kind:'issued',data:s.get('receipt'),actorName:s.get('actorName')||'',at:s.get('issuedAt').toMillis()})),...past.docs.map(s=>({id:s.id,kind:'past',data:s.get('document'),actorName:s.get('actorName'),at:s.get('issuedAt').toMillis()}))].sort((a,b)=>b.at-a.at).slice(0,100);
+    const ownDrafts=drafts.docs.map(s=>({id:s.id,kind:'draft',data:s.get('receipt'),at:s.get('updatedAt').toMillis()}));
+    res.json({records:[...publicRows,...ownDrafts].sort((a,b)=>b.at-a.at)});return;
+   }
+   if(req.path==='/history'&&req.method==='GET'){
     const [issued,drafts]=await Promise.all([records(user.uid,invoiceMode?'invoices':'receipts').orderBy('issuedAt','desc').limit(100).get(),records(user.uid,invoiceMode?'invoiceDrafts':'drafts').orderBy('updatedAt','desc').limit(100).get()]);
     const rows=[...issued.docs.map(s=>({id:s.id,kind:'issued',data:s.get('receipt'),pdfHash:s.get('pdfHash'),at:s.get('issuedAt').toMillis()})),...drafts.docs.map(s=>({id:s.id,kind:'draft',data:s.get('receipt'),at:s.get('updatedAt').toMillis()}))].sort((a,b)=>b.at-a.at);
     res.json({records:rows});return;

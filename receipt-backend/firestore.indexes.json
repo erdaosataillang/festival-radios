@@ -1,0 +1,18 @@
+{
+  "indexes": [],
+  "fieldOverrides": [{
+    "collectionGroup": "accountSessions", "fieldPath": "expiresAt", "ttl": true,
+    "indexes": [{"order":"ASCENDING","queryScope":"COLLECTION"},{"order":"DESCENDING","queryScope":"COLLECTION"},{"arrayConfig":"CONTAINS","queryScope":"COLLECTION"}]
+  }, {
+    "collectionGroup": "accountTickets", "fieldPath": "expiresAt", "ttl": true,
+    "indexes": [{"order":"ASCENDING","queryScope":"COLLECTION"},{"order":"DESCENDING","queryScope":"COLLECTION"},{"arrayConfig":"CONTAINS","queryScope":"COLLECTION"}]
+  }, {
+    "collectionGroup": "invoices",
+    "fieldPath": "issuedAt",
+    "indexes": [
+      {"order": "ASCENDING", "queryScope": "COLLECTION"},
+      {"order": "DESCENDING", "queryScope": "COLLECTION"},
+      {"order": "DESCENDING", "queryScope": "COLLECTION_GROUP"}
+    ]
+  }]
+}

@@ -99,7 +99,33 @@ function valid(){
  try{if(totals().total<1)throw Error('請求金額を入力してください。')}catch(error){showView('input');status(error.message);return false}return true;
 }
 function showView(name){scrolls[activeView]=window.scrollY;if(document.activeElement?.matches('input,textarea,select'))document.activeElement.blur();for(const key of ['input','seal','preview','history']){el(key+'-view').hidden=key!==name;el('tab-'+key).setAttribute('aria-selected',String(key===name));el('tab-'+key).tabIndex=key===name?0:-1}activeView=name;window.scrollTo(0,scrolls[name]||0);if(name==='preview')render();if(name==='seal')window.syncSealChoice?.();if(name==='history'&&window.receiptSession?.profile)window.receiptSession.refreshHistory().catch(e=>el('cloud-history-status').textContent=e.message)}
-function renderHistory(){const root=el('history');root.replaceChildren();if(!records.length){const p=document.createElement('p');p.className='empty';p.textContent='記録はまだありません。';root.append(p)}records.forEach(record=>{const row=document.createElement('div');row.className='entry';const info=document.createElement('div'),badge=document.createElement('span');badge.className='record-kind '+record.kind;badge.textContent=(record.kind==='issued'?'発行済み':'下書き')+'・'+(documentTitles[record.data.documentVariant]||documentTitles.invoice);const title=document.createElement('strong');title.textContent=record.data.recipient+' '+record.data.honorific;const detail=document.createElement('small');detail.textContent=(record.kind==='issued'?'No.'+record.data.number+' / ':'')+'¥'+amount(record.data.total);const subject=document.createElement('small');subject.textContent=record.data.subject;info.append(badge,title,detail,subject);const b=document.createElement('button');b.type='button';b.textContent=record.kind==='issued'?'内容を複製':'編集';b.onclick=()=>{fields.forEach(id=>el(id).value=record.data[id]??({documentVariant:'invoice',taxRate:'10',seal:'hide',sealShape:'round',sealFont:'mincho',signatureMode:'unsigned'}[id]||''));items=record.data.items.map(item=>({name:item.name,quantity:String(item.quantity),unitPrice:String(item.unitPrice)}));draftId=record.kind==='draft'?record.id:null;el('number').value='';renderItems();window.receiptSession.applyIssuer();showView('input');render();status(record.kind==='issued'?'内容を複製しました。元の記録は変更されません。':'下書きを読み込みました。')};row.append(info,b);root.append(row)})}
+function renderHistory(){
+ const root=el('history');root.replaceChildren();
+ if(!records.length){const p=document.createElement('p');p.className='empty';p.textContent='記録はまだありません。';root.append(p)}
+ for(const record of records){
+  const row=document.createElement('div');row.className='entry';
+  const info=document.createElement('div'),badge=document.createElement('span');
+  badge.className='record-kind '+record.kind;
+  badge.textContent=({issued:'発行済み',past:'過去分',draft:'自分の下書き'}[record.kind])+'・'+(documentTitles[record.data.documentVariant]||documentTitles.invoice);
+  const title=document.createElement('strong');title.textContent=record.data.recipient+' '+(record.data.honorific||'');
+  const detail=document.createElement('small');detail.textContent=(record.kind!=='draft'?'No.'+record.data.number+' / ':'')+'¥'+amount(record.data.total);
+  const subject=document.createElement('small');subject.textContent=record.data.subject;
+  const issuer=document.createElement('small');issuer.textContent=[record.data.date,record.data.issuer].filter(Boolean).join(' / ');
+  info.append(badge,title,detail,subject,issuer);
+  const actions=document.createElement('div');actions.className='record-actions';
+  if(record.kind==='issued'){
+   const link=document.createElement('a');link.href='?issued='+encodeURIComponent(record.id);link.textContent='開く';link.target='_blank';link.rel='noopener';actions.append(link);
+  }
+  const b=document.createElement('button');b.type='button';b.textContent=record.kind==='past'?'詳細':record.kind==='issued'?'内容を複製':'編集';
+  b.onclick=()=>{
+   if(record.kind==='past'){window.dispatchEvent(new CustomEvent('invoice-past-detail',{detail:record.data}));return;}
+   fields.forEach(id=>el(id).value=record.data[id]??({documentVariant:'invoice',taxRate:'10',seal:'hide',sealShape:'round',sealFont:'mincho',signatureMode:'unsigned'}[id]||''));
+   items=record.data.items.map(item=>({name:item.name,quantity:String(item.quantity),unitPrice:String(item.unitPrice)}));
+   draftId=record.kind==='draft'?record.id:null;el('number').value='';renderItems();window.receiptSession.applyIssuer();showView('input');render();status(record.kind==='issued'?'内容を複製しました。元の記録は変更されません。':'下書きを読み込みました。');
+  };
+  actions.append(b);row.append(info,actions);root.append(row);
+ }
+}
 async function saveDraft(){if(!valid())return false;[el('save'),el('save-preview')].forEach(b=>b.disabled=true);status('サーバーに保存中…');try{const saved=await window.receiptSession.saveDraft(data(),draftId);draftId=saved.id;status('サーバーに下書きを保存しました。');try{await window.receiptSession.refreshHistory()}catch{el('cloud-history-status').textContent='保存済みです。再読み込みしてください。'}return true}catch(error){status(error.message);el('pdf-status').textContent=error.message;return false}finally{[el('save'),el('save-preview')].forEach(b=>b.disabled=false)}}
 async function issue(){if(!valid())return;showView('preview');render();const b=el('print-preview'),link=el('pdf-download');if(b.disabled)return;let snapshot=JSON.stringify(data());if(link.dataset.signature===snapshot&&link.href.startsWith('blob:')){const a=document.createElement('a');a.href=link.href;a.target='_blank';a.rel='noopener';a.click();return}b.disabled=true;b.textContent='PDF作成中…';link.hidden=true;try{el('number').value=await window.receiptSession.nextInvoiceNumber();snapshot=JSON.stringify(data());render();const blob=await createReceiptPdf(document.querySelector('.receipt-svg'));b.textContent='本人確認中…';await window.receiptSession.authorizeIssue(blob,JSON.parse(snapshot));if(snapshot!==JSON.stringify(data()))throw Error('内容が変わりました。再度確認してください。');if(link.href.startsWith('blob:'))URL.revokeObjectURL(link.href);link.href=URL.createObjectURL(blob);link.download=(documentTitles[JSON.parse(snapshot).documentVariant]||documentTitles.invoice)+'_'+el('number').value.replace(/[\\/:*?"<>|]/g,'_')+'.pdf';link.dataset.signature=snapshot;link.hidden=false;el('pdf-status').textContent='発行しました。PDFを開いて印刷、または保存してください。'}catch(error){el('number').value='';render();el('pdf-status').textContent=error.message||'発行できませんでした。'}finally{b.disabled=false;b.textContent=link.dataset.signature===snapshot&&!link.hidden?'PDFを開く':'本人確認して発行'}}
 el('form').oninput=()=>{render();status('')};el('form').onsubmit=e=>{e.preventDefault();issue()};
