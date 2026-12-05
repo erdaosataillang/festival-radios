@@ -17,7 +17,7 @@ function showAuthStatus(message, pending = false, retry = false) {
 function updateAccountHeader(){
  document.querySelector('urakata-account').setProfile(profile,{login,logout:()=>el('logout-receipt').click()});
 }
-function lock(message){profile=null;issuer=null;savedSeal=null;if(el('issuer-dialog')?.open)el('issuer-dialog').close();document.body.classList.remove('authenticated');sealLibrary.clear();updateAccountHeader();showAuthStatus(message);}
+function lock(message){el('add-past-receipt').hidden=true;if(el('past-receipt-dialog').open)el('past-receipt-dialog').close();if(el('past-detail-dialog').open)el('past-detail-dialog').close();profile=null;issuer=null;savedSeal=null;if(el('issuer-dialog')?.open)el('issuer-dialog').close();document.body.classList.remove('authenticated');sealLibrary.clear();updateAccountHeader();showAuthStatus(message);}
 async function api(path,body){
  const headers={'Content-Type':'application/json'};if(path!=='/auth/exchange'&&auth?.currentUser)headers.Authorization='Bearer '+await auth.currentUser.getIdToken();
  const controller = new AbortController();
@@ -102,7 +102,7 @@ async function authorizeIssue(blob,receipt){
  if(!result.ok||result.pdfHash!==pdfHash)throw new Error('発行確認に失敗しました。');
  refreshHistory().catch(()=>{});return result;
 }
-window.receiptSession={get profile(){return profile},get issuer(){return issuer},authorizeIssue,login,saveDraft,nextNumbers:()=>api('/next-number'),refreshHistory,editIssuer,applyIssuer};
+window.receiptSession={get profile(){return profile},get issuer(){return issuer},authorizeIssue,login,saveDraft,addPastReceipt:document=>api('/past',{document}),nextNumbers:()=>api('/next-number'),refreshHistory,editIssuer,applyIssuer};
 updateAccountHeader();
 el('login-receipt').onclick=login;el('register-passkey').onclick=registerPasskey;
 el('logout-receipt').onclick=async()=>{await fb.signOut(auth);location.reload()};
@@ -146,7 +146,7 @@ async function start(){
   pendingLoginToken = undefined;
  }
  if(!auth.currentUser){lock('登録済みの裏方アカウントでログインしてください。');return;}
- const result=await api('/me');profile=result.profile;updateAccountHeader();passkeys=result.passkeys;issuer=result.issuer;savedSeal=result.seal;sealLibrary.load(savedSeal);describePasskeys();showAuthStatus('ログインしました。');document.body.classList.add('authenticated');
+ const result=await api('/me');profile=result.profile;el('add-past-receipt').hidden=!profile.admin;updateAccountHeader();passkeys=result.passkeys;issuer=result.issuer;savedSeal=result.seal;sealLibrary.load(savedSeal);describePasskeys();showAuthStatus('ログインしました。');document.body.classList.add('authenticated');
  const linkedDocument = issuedId();
  if (linkedDocument) {
   observeSession();
@@ -184,6 +184,8 @@ async function refreshSession() {
    location.reload();
    return;
   }
+  profile=current.profile;el('add-past-receipt').hidden=!profile.admin;
+  if(!profile.admin&&el('past-receipt-dialog').open)el('past-receipt-dialog').close();
   passkeys = current.passkeys;
   describePasskeys();
   if (current.issuer?.version !== issuer?.version) {

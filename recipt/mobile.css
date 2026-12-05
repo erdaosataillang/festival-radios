@@ -12,3 +12,5 @@
 @keyframes auth-spin{to{transform:rotate(360deg)}}
 @keyframes auth-enter{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){.auth-pending .auth-spinner,.authenticated>main{animation:none}}
+
+#past-receipt-dialog,#past-detail-dialog{width:calc(100% - 24px);max-width:480px;max-height:calc(100dvh - 32px);padding:24px;border:0;border-radius:20px;color:#1f1f1f;overflow-y:auto;overscroll-behavior:contain}#past-receipt-dialog::backdrop,#past-detail-dialog::backdrop{background:#17203388}#past-receipt-dialog .actions{position:sticky;bottom:-24px;background:white;padding:16px 0 4px}.record-actions{display:flex;flex-shrink:0;gap:8px;align-items:center;flex-wrap:wrap;max-width:180px}.record-actions a{padding:12px;color:#0b57d0;font-size:13px}.record-kind.past{background:#fef0d1;color:#6a4800}#past-detail dt{font-size:12px;color:#5f6368;margin-top:16px}#past-detail dd{margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere}@media(max-width:500px){.record-actions{flex-direction:column;align-items:stretch;max-width:115px}}@media print{#past-receipt-dialog,#past-detail-dialog{display:none!important}}

@@ -2,7 +2,7 @@
 const {randomBytes,createHash,timingSafeEqual}=require('node:crypto');
 const receiptData=require('./receipt-data');
 const invoiceData=require('./invoice-data');
-const {pastInvoice}=require('./past-invoice');
+const {pastInvoice,pastReceipt}=require('./past-invoice');
 const {draftData}=require('./draft-data');
 const APP='https://app.urakatabu.com',ACCOUNT='https://lmc-mobile.sorairosystem.com',REDIRECT=APP+'/recipt/',RP='app.urakatabu.com';
 const STAGE_HOST='https://urakata-stage-plan.web.app';
@@ -128,7 +128,7 @@ function createHandler({auth,db,Timestamp,webauthn,now=()=>Date.now()}){
    if (req.method === 'GET' && issuedMatch) {
     const type=issuedMatch[1]?'invoice':'receipt',collection=issuedMatch[1]?'invoices':'receipts';
     let record = await records(user.uid, collection).doc(issuedMatch[2]).get();
-    if(!record.exists&&(user.admin||type==='invoice')){
+    if(!record.exists){
      const issuance=await db.doc('receiptIssuances/'+issuedMatch[2]).get();
      const owner=issuance.get('uid');
      if(!issuance.exists||issuance.get('documentType')!==type||typeof owner!=='string'||!owner||owner.includes('/'))fail(404,'この発行記録を閲覧できません。');
@@ -150,30 +150,26 @@ function createHandler({auth,db,Timestamp,webauthn,now=()=>Date.now()}){
     await db.runTransaction(async t=>{const issuer=await t.get(issuerRef(user.uid)),draft=await t.get(ref);if((issuer.get('version')??null)!==(registered?.version??null))fail(409,'発行者情報が更新されました。再読み込みしてください。');if(body.draftId&&!draft.exists)fail(404,'下書きが見つかりません。');const data={uid:user.uid,receipt,updatedAt};if(draft.exists)t.update(ref,data);else t.create(ref,data);});
     res.json({ok:true,id:ref.id});return;
    }
-   if(req.path==='/invoices/past'&&req.method==='POST'){
-    if(!user.admin)fail(403,'過去の請求書を追加できるのは管理者だけです。');
-    const document=pastInvoice(body.document,now());
-    const ref=db.doc('pastInvoices/'+hash(JSON.stringify([document.issuer,document.number,document.date,document.recipient])));
+   if(['/invoices/past','/past'].includes(req.path)&&req.method==='POST'){
+    const label=invoiceMode?'請求書':'領収書';
+    if(!user.admin)fail(403,'過去の'+label+'を追加できるのは管理者だけです。');
+    const document=(invoiceMode?pastInvoice:pastReceipt)(body.document,now());
+    const ref=db.doc((invoiceMode?'pastInvoices/':'pastReceipts/')+hash(JSON.stringify([document.issuer,document.number,document.date,document.recipient])));
     await db.runTransaction(async t=>{
-     if((await t.get(ref)).exists)fail(409,'同じ発行者・番号・発行日・宛先の請求書は登録済みです。');
+     if((await t.get(ref)).exists)fail(409,'同じ発行者・番号・発行日・宛先の'+label+'は登録済みです。');
      t.create(ref,{document,createdBy:user.uid,actorName:user.name,createdAt:Timestamp.fromMillis(now()),issuedAt:Timestamp.fromMillis(Date.parse(document.date+'T00:00:00+09:00'))});
     });
     res.json({ok:true,id:ref.id});return;
    }
-   if(req.path==='/invoices/history'&&req.method==='GET'){
+   if(['/invoices/history','/history'].includes(req.path)&&req.method==='GET'){
     const [issued,past,drafts]=await Promise.all([
-     db.collectionGroup('invoices').orderBy('issuedAt','desc').limit(100).get(),
-     db.collection('pastInvoices').orderBy('issuedAt','desc').limit(100).get(),
-     records(user.uid,'invoiceDrafts').orderBy('updatedAt','desc').limit(100).get()
+     db.collectionGroup(invoiceMode?'invoices':'receipts').orderBy('issuedAt','desc').limit(100).get(),
+     db.collection(invoiceMode?'pastInvoices':'pastReceipts').orderBy('issuedAt','desc').limit(100).get(),
+     records(user.uid,invoiceMode?'invoiceDrafts':'drafts').orderBy('updatedAt','desc').limit(100).get()
     ]);
-    const publicRows=[...issued.docs.filter(s=>s.get('documentType')==='invoice').map(s=>({id:s.id,kind:'issued',data:s.get('receipt'),actorName:s.get('actorName')||'',at:s.get('issuedAt').toMillis()})),...past.docs.map(s=>({id:s.id,kind:'past',data:s.get('document'),actorName:s.get('actorName'),at:s.get('issuedAt').toMillis()}))].sort((a,b)=>b.at-a.at).slice(0,100);
+    const publicRows=[...issued.docs.filter(s=>s.get('documentType')===(invoiceMode?'invoice':'receipt')).map(s=>({id:s.id,kind:'issued',data:s.get('receipt'),pdfHash:s.get('pdfHash'),actorName:s.get('actorName')||'',at:s.get('issuedAt').toMillis()})),...past.docs.map(s=>({id:s.id,kind:'past',data:s.get('document'),actorName:s.get('actorName'),at:s.get('issuedAt').toMillis()}))].sort((a,b)=>b.at-a.at).slice(0,100);
     const ownDrafts=drafts.docs.map(s=>({id:s.id,kind:'draft',data:s.get('receipt'),at:s.get('updatedAt').toMillis()}));
     res.json({records:[...publicRows,...ownDrafts].sort((a,b)=>b.at-a.at)});return;
-   }
-   if(req.path==='/history'&&req.method==='GET'){
-    const [issued,drafts]=await Promise.all([records(user.uid,invoiceMode?'invoices':'receipts').orderBy('issuedAt','desc').limit(100).get(),records(user.uid,invoiceMode?'invoiceDrafts':'drafts').orderBy('updatedAt','desc').limit(100).get()]);
-    const rows=[...issued.docs.map(s=>({id:s.id,kind:'issued',data:s.get('receipt'),pdfHash:s.get('pdfHash'),at:s.get('issuedAt').toMillis()})),...drafts.docs.map(s=>({id:s.id,kind:'draft',data:s.get('receipt'),at:s.get('updatedAt').toMillis()}))].sort((a,b)=>b.at-a.at);
-    res.json({records:rows});return;
    }
    if(req.method==='POST'&&req.path==='/passkeys/register/options'){
     if(!Number.isFinite(user.authTime)||now()/1000-user.authTime>300)fail(401,'パスキー登録の前に裏方アカウントで再ログインしてください。');

@@ -116,6 +116,42 @@ function otherIssued(s,type='receipt'){
  return id;
 }
 const pastSample={number:'OLD-20',date:'1970-01-01',recipient:'過去の宛先',issuer:'過去の発行者',subject:'過去の業務',total:24000,note:'原本から転記'};
+const pastReceiptSample={number:'R-20',permanent:'120',date:'1970-01-01',recipient:'過去の宛先',issuer:'過去の発行者',purpose:'機材代として',amount:24000,note:'過去分'};
+test('管理者が過去の領収書を追加し全員分の履歴で閲覧でき、下書きは本人だけ',async()=>{
+ const s=setup({user:{name:'管理者',role:'admin'}});
+ const added=await s.call('/past',{document:{...pastReceiptSample,createdBy:'偽装'}});
+ assert.equal(added.code,200);
+ const saved=s.rows.get('pastReceipts/'+added.body.id);
+ assert.deepEqual(saved.document,pastReceiptSample);assert.equal(saved.createdBy,'user1');
+ assert.equal(saved.createdAt.toMillis(),1000000);
+ otherIssued(s);
+ s.rows.set('receiptUsers/user1/drafts/own',{receipt:sample,updatedAt:{toMillis:()=>1000000}});
+ s.rows.set('receiptUsers/user2/drafts/private',{receipt:sample,updatedAt:{toMillis:()=>1000000}});
+ const rows=(await s.call('/history')).body.records;
+ assert.deepEqual(rows.map(r=>r.kind).sort(),['draft','issued','past']);
+ assert.equal(rows.find(r=>r.kind==='draft').id,'own');
+ assert.deepEqual((await s.call('/invoices/history')).body.records,[]);
+ assert.equal((await s.call('/past',{document:pastReceiptSample})).code,409);
+ assert.equal(s.writes,1);
+ assert(![...s.rows.keys()].some(key=>key.startsWith('receiptSettings/')));
+ // Imported records never enter the collection that triggers issuance notices.
+ assert.equal([...s.rows.keys()].filter(key=>key.startsWith('receiptIssuances/')).length,1);
+ s.rows.set('users/user1',{name:'利用者'});
+ assert.equal((await s.call('/past',{document:{...pastReceiptSample,number:'R-21'}})).code,403);
+ assert.equal((await s.call('/history')).body.records.length,3);
+});
+test('過去の領収書の追加は匿名・非管理者・古い管理者クレーム・停止ユーザーを拒否',async()=>{
+ for(const [options,status] of [[{claims:null},401],[{},403],[{claims:{uid:'user1',line:true,registered:true,admin:true}},403],[{user:{name:'停止',role:'admin',disabled:true}},403]]){
+  const s=setup(options);assert.equal((await s.call('/past',{document:pastReceiptSample})).code,status);assert.equal(s.writes,0);
+ }
+});
+test('過去の領収書の不正値・未来日・過大入力を拒否',async()=>{
+ const s=setup({user:{name:'管理者',role:'admin'}});
+ for(const change of [{date:'2099-01-01'},{date:'1970-02-30'},{amount:0},{amount:1.5},{amount:'100'},{amount:1000000000000},{purpose:''},{purpose:'長'.repeat(251)},{number:''},{issuer:''},{recipient:''},{permanent:'長'.repeat(41)}]){
+  assert.equal((await s.call('/past',{document:{...pastReceiptSample,...change}})).code,400);
+ }
+ assert.equal(s.writes,0);
+});
 test('請求書の記録は全員の発行済みと過去分、自分だけの下書きを表示',async()=>{
  const s=setup(),id=otherIssued(s,'invoice');
  s.rows.set('receiptUsers/user1/invoiceDrafts/own',{receipt:invoiceSample,updatedAt:{toMillis:()=>1000000}});
@@ -153,21 +189,21 @@ test('過去分の不正日付・未来日・金額・必須項目を拒否',asy
  }
  assert.equal(s.writes,0);
 });
-test('adminは領収書を閲覧でき、請求書は全員の履歴を表示',async()=>{
+test('請求書と領収書の発行済みは管理者権限の有無によらず登録利用者で閲覧可能',async()=>{
  for(const type of ['receipt','invoice'])for(const role of [{role:'admin'},{roll:['staff','admin']},{role:{admin:true}},{roll:'staff,ADMIN'},{role:{admin:'true'}}]){
   const s=setup({user:{name:'管理者',...role}}),id=otherIssued(s,type);
   const path=(type==='invoice'?'/invoices':'')+'/issued/'+id;
   assert.deepEqual((await s.call(path)).body,{document:sample});
   assert.equal(s.writes,0);
-  assert.equal((await s.call(type==='invoice'?'/invoices/history':'/history')).body.records.length,type==='invoice'?1:0);
+  assert.equal((await s.call(type==='invoice'?'/invoices/history':'/history')).body.records.length,1);
   s.rows.set('users/user1',{name:'元管理者',role:'staff'});
-  assert.equal((await s.call(path)).code,type==='invoice'?200:404);
+  assert.equal((await s.call(path)).code,200);
  }
 });
-test('admin以外・古いadminクレーム・利用停止アカウントは他人の領収書を閲覧できない',async()=>{
+test('登録利用者は他人の領収書を閲覧可能だが利用停止アカウントは拒否',async()=>{
  for(const role of [{},{role:'lmc_admin'},{role:{admin:false}},{role:'administrator'}]){
   const s=setup({claims:{uid:'user1',line:true,registered:true,admin:true},user:{name:'利用者',...role}}),id=otherIssued(s);
-  assert.equal((await s.call('/issued/'+id)).code,404);
+  assert.equal((await s.call('/issued/'+id)).code,200);
   assert.equal(s.writes,0);
  }
  for(const state of [{disabled:true},{active:false},{receiptAccess:false}]){
