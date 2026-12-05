@@ -68,6 +68,54 @@ test('発行記録へのリンクは発行アカウントの帳票だけを返�
  assert.equal((await setup({claims:null}).call('/issued/'+id)).code, 401);
 });
 
+function otherIssued(s,type='receipt'){
+ const id='b'.repeat(20),pdfHash='a'.repeat(64);
+ s.rows.set('receiptIssuances/'+id,{uid:'user2',documentType:type,pdfHash});
+ s.rows.set('receiptUsers/user2/'+(type==='invoice'?'invoices':'receipts')+'/'+id,{uid:'user2',documentType:type,pdfHash,receipt:sample,issuedAt:{toMillis:()=>1000000}});
+ return id;
+}
+test('現在のadmin権限でDiscordの発行済み帳票を閲覧でき、履歴は本人分に限定',async()=>{
+ for(const type of ['receipt','invoice'])for(const role of [{role:'admin'},{roll:['staff','admin']},{role:{admin:true}},{roll:'staff,ADMIN'},{role:{admin:'true'}}]){
+  const s=setup({user:{name:'管理者',...role}}),id=otherIssued(s,type);
+  const path=(type==='invoice'?'/invoices':'')+'/issued/'+id;
+  assert.deepEqual((await s.call(path)).body,{document:sample});
+  assert.equal(s.writes,0);
+  assert.deepEqual((await s.call(type==='invoice'?'/invoices/history':'/history')).body.records,[]);
+  s.rows.set('users/user1',{name:'元管理者',role:'staff'});
+  assert.equal((await s.call(path)).code,404);
+ }
+});
+test('admin以外・古いadminクレーム・利用停止アカウントは他人の帳票を閲覧できない',async()=>{
+ for(const role of [{},{role:'lmc_admin'},{role:{admin:false}},{role:'administrator'}]){
+  const s=setup({claims:{uid:'user1',line:true,registered:true,admin:true},user:{name:'利用者',...role}}),id=otherIssued(s);
+  assert.equal((await s.call('/issued/'+id)).code,404);
+  assert.equal(s.writes,0);
+ }
+ for(const state of [{disabled:true},{active:false},{receiptAccess:false}]){
+  const s=setup({user:{name:'管理者',role:'admin',...state}}),id=otherIssued(s);
+  assert.equal((await s.call('/issued/'+id)).code,403);
+ }
+});
+test('管理者でも帳票種別の転用・欠損・不整合・下書きの閲覧は拒否',async()=>{
+ const s=setup({user:{name:'管理者',role:'admin'}}),id=otherIssued(s);
+ assert.equal((await s.call('/invoices/issued/'+id)).code,404);
+ for(const change of [{uid:'user3'},{documentType:'invoice'},{pdfHash:'b'.repeat(64)}]){
+  otherIssued(s);
+  const path='receiptUsers/user2/receipts/'+id;
+  s.rows.set(path,{...s.rows.get(path),...change});
+  assert.equal((await s.call('/issued/'+id)).code,404);
+ }
+ otherIssued(s);
+ s.rows.delete('receiptIssuances/'+id);
+ assert.equal((await s.call('/issued/'+id)).code,404);
+ otherIssued(s);
+ s.rows.delete('receiptUsers/user2/receipts/'+id);
+ s.rows.set('receiptUsers/user2/drafts/'+id,{receipt:sample});
+ assert.equal((await s.call('/issued/'+id)).code,404);
+ assert.equal((await s.call('/issued/'+id,{})).code,404);
+ assert.equal(s.writes,0);
+});
+
 test('請求書番号は100から始まり、発行が成立したときだけ進む',async()=>{
  const s=setup({issuerProfile:invoiceIssuer});s.key();
  assert.deepEqual((await s.call('/invoices/next-number')).body,{number:'100'});

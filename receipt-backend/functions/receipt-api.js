@@ -13,13 +13,21 @@ const equal=(a,b)=>typeof a==='string'&&typeof b==='string'&&a.length===b.length
 function fail(status,message){throw Object.assign(new Error(message),{status});}
 const id=value=>typeof value==='string'&&/^[A-Za-z0-9_-]{32}$/.test(value);
 const digest=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
+// Read current account roles on the server; cached token claims must not retain
+// document access after an administrator's role is removed.
+function hasAdminRole(value){
+ if(typeof value==='string')return value.split(/[\s,]+/).some(role=>role.toLowerCase()==='admin');
+ if(Array.isArray(value))return value.some(hasAdminRole);
+ if(value&&typeof value==='object')return Object.entries(value).some(([role,enabled])=>role.toLowerCase()==='admin'&&(enabled===true||enabled==='true'));
+ return false;
+}
 function createHandler({auth,db,Timestamp,webauthn,now=()=>Date.now()}){
  async function identity(req,stage=false){
   let claims;try{claims=await auth.verifyIdToken((req.get('authorization')||'').replace(/^Bearer\s+/i,''),true);}catch{fail(401,'裏方アカウントでログインしてください。');}
   if(claims.line!==true||claims.registered!==true)fail(403,'登録済みの裏方アカウントが必要です。');
   const user=await db.doc('users/'+claims.uid).get(),data=user.data();
   if(!user.exists||data.disabled===true||data.active===false||(stage?data.stagePlanAccess===false:data.receiptAccess===false)||typeof data.name!=='string'||!data.name.trim())fail(403,'このアカウントは利用できません。');
-  return {uid:claims.uid,name:data.name.trim().slice(0,80),icon:typeof data.icon==='string'?data.icon:null,authTime:claims.auth_time};
+  return {uid:claims.uid,name:data.name.trim().slice(0,80),icon:typeof data.icon==='string'?data.icon:null,authTime:claims.auth_time,admin:hasAdminRole(data.role)||hasAdminRole(data.roll)};
  }
  const credentials=uid=>db.collection('receiptUsers').doc(uid).collection('credentials');
  const sealRef=uid=>db.doc('receiptUsers/'+uid+'/settings/seal');
@@ -116,7 +124,15 @@ function createHandler({auth,db,Timestamp,webauthn,now=()=>Date.now()}){
    }
    const issuedMatch = req.path.match(/^\/(invoices\/)?issued\/([A-Za-z0-9]{20})$/);
    if (req.method === 'GET' && issuedMatch) {
-    const record = await records(user.uid, issuedMatch[1] ? 'invoices' : 'receipts').doc(issuedMatch[2]).get();
+    const type=issuedMatch[1]?'invoice':'receipt',collection=issuedMatch[1]?'invoices':'receipts';
+    let record = await records(user.uid, collection).doc(issuedMatch[2]).get();
+    if(!record.exists&&user.admin){
+     const issuance=await db.doc('receiptIssuances/'+issuedMatch[2]).get();
+     const owner=issuance.get('uid');
+     if(!issuance.exists||issuance.get('documentType')!==type||typeof owner!=='string'||!owner||owner.includes('/'))fail(404,'この発行記録を閲覧できません。');
+     record=await records(owner,collection).doc(issuedMatch[2]).get();
+     if(record.get('uid')!==owner||record.get('documentType')!==type||record.get('pdfHash')!==issuance.get('pdfHash'))fail(404,'この発行記録を閲覧できません。');
+    }
     if (!record.exists) fail(404, 'この発行記録を閲覧できません。');
     res.json({document:record.get('receipt')});
     return;
