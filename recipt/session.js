@@ -59,22 +59,21 @@ const sealLibrary = setupSealLibrary(api);
 function editIssuer(){
  el('profileIssuerName').value=issuer?.name||profile?.name||'';
  el('profileIssuerAddress').value=issuer?.address||'';el('profileIssuerPhone').value=issuer?.phone||'';
- el('issuer-dialog-status').textContent='';el('issuer-dialog-close').hidden=!issuer;el('issuer-dialog-logout').hidden=Boolean(issuer);
+ el('issuer-dialog-status').textContent='';el('issuer-dialog-close').hidden=false;el('issuer-dialog-logout').hidden=Boolean(issuer);
  if(!el('issuer-dialog').open)el('issuer-dialog').showModal();
 }
 async function refreshHistory(){
  const result=await api('/history');window.dispatchEvent(new CustomEvent('receipt-cloud-history',{detail:result.records}));return result.records;
 }
 async function saveDraft(receipt,draftId){
- if(!issuer){editIssuer();throw new Error('先に発行者情報を登録してください。');}
- return api('/drafts',{receipt,draftId,issuerVersion:issuer.version});
+ return api('/drafts',{receipt,draftId,issuerVersion:issuer?.version??null});
 }
 el('issuer-profile-form').onsubmit=async event=>{
  event.preventDefault();const button=el('issuer-dialog-save');button.disabled=true;el('issuer-dialog-status').textContent='保存中…';
  try{const result=await api('/issuer',{issuer:{name:el('profileIssuerName').value,address:el('profileIssuerAddress').value,phone:formatIssuerPhone(el('profileIssuerPhone').value)},version:issuer?.version??null});issuer=result.issuer;applyIssuer();el('issuer-dialog').close();}
  catch(error){el('issuer-dialog-status').textContent=error.message;}finally{button.disabled=false;}
 };
-el('issuer-dialog').addEventListener('cancel',event=>{if(!issuer)event.preventDefault()});
+
 el('edit-issuer').onclick=editIssuer;el('issuer-dialog-close').onclick=()=>el('issuer-dialog').close();
 el('issuer-dialog-logout').onclick=async()=>{await fb.signOut(auth);location.reload()};
 async function registerPasskey(){
@@ -154,9 +153,9 @@ async function start(){
   await openIssuedDocument(linkedDocument);
   return;
  }
- if(issuer)applyIssuer();else editIssuer();
+ if(issuer)applyIssuer();
  window.dispatchEvent(new Event('receipt-auth-ready'));
- refreshHistory().catch(()=>{el('cloud-history-status').textContent='履歴を読み込めませんでした。「再読み込み」を押してください。'});
+
  observeSession();
 }
 

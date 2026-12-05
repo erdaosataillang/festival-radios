@@ -3,6 +3,7 @@ const {randomBytes,createHash,timingSafeEqual}=require('node:crypto');
 const receiptData=require('./receipt-data');
 const invoiceData=require('./invoice-data');
 const {pastInvoice}=require('./past-invoice');
+const {draftData}=require('./draft-data');
 const APP='https://app.urakatabu.com',ACCOUNT='https://lmc-mobile.sorairosystem.com',REDIRECT=APP+'/recipt/',RP='app.urakatabu.com';
 const STAGE_HOST='https://urakata-stage-plan.web.app';
 const CLIENTS={receipt:REDIRECT,invoice:APP+'/invoice/',stage:APP+'/stage-plan/','stage-hosted':STAGE_HOST+'/stage-plan/'};
@@ -141,12 +142,12 @@ function createHandler({auth,db,Timestamp,webauthn,now=()=>Date.now()}){
    if(['/drafts','/invoices/drafts'].includes(req.path)&&req.method==='POST'){
     const registered=await registeredIssuer(user.uid);
     const separateDraft=invoiceMode||Object.hasOwn(body,'draftId');
-    const receipt=invoiceMode?invoiceData.invoice(body.receipt,registered,body.issuerVersion,{draft:true}):receiptData.receipt(body.receipt,registered,body.issuerVersion,{draft:separateDraft});
+    const receipt=separateDraft?draftData(body.receipt,registered,body.issuerVersion,invoiceMode):receiptData.receipt(body.receipt,registered,body.issuerVersion);
     const drafts=records(user.uid,invoiceMode?'invoiceDrafts':'drafts');
     if(separateDraft&&body.draftId!=null&&!/^[A-Za-z0-9_-]{20,43}$/.test(body.draftId))fail(400,'下書きが見つかりません。');
     const ref=separateDraft?(body.draftId?drafts.doc(body.draftId):drafts.doc()):drafts.doc(hash(receipt.number+'\0'+receipt.permanent));
     const updatedAt=Timestamp.fromMillis(now());
-    await db.runTransaction(async t=>{const issuer=await t.get(issuerRef(user.uid)),draft=await t.get(ref);if(!issuer.exists||issuer.get('version')!==registered.version)fail(409,'発行者情報が更新されました。再読み込みしてください。');const data={uid:user.uid,receipt,updatedAt};if(draft.exists)t.update(ref,data);else t.create(ref,data);});
+    await db.runTransaction(async t=>{const issuer=await t.get(issuerRef(user.uid)),draft=await t.get(ref);if((issuer.get('version')??null)!==(registered?.version??null))fail(409,'発行者情報が更新されました。再読み込みしてください。');if(body.draftId&&!draft.exists)fail(404,'下書きが見つかりません。');const data={uid:user.uid,receipt,updatedAt};if(draft.exists)t.update(ref,data);else t.create(ref,data);});
     res.json({ok:true,id:ref.id});return;
    }
    if(req.path==='/invoices/past'&&req.method==='POST'){

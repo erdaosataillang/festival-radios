@@ -96,7 +96,7 @@ LMC側の `receipt-authorize.html` と、専用API `receiptApi` をPKCE S256の�
 
 請求書の記録は、利用を許可された登録済みアカウントで全員の発行済み・過去分を閲覧できます。全員分の最新100件と自分の下書き最新100件を表示します。過去分の追加は現在の `admin` 権限が必要です。請求書番号・発行日・宛先・発行者・税込金額・件名・備考を登録し、`pastInvoices` に登録者と登録日時も記録します。これは過去分の記録であり、新規発行・パスキーによる発行証明・自動採番・Discord通知は行いません。同じ発行者・番号・日付・宛先の二重登録を拒否します。既存の発行済みを横断検索するため、`receipt-backend/firestore.indexes.json` の索引が必要です。
 
-初回ログイン後に発行者名（必須）・住所・電話番号を登録します。登録先は `receiptUsers/{uid}/settings/issuer` です。登録した情報は次回ログイン時・新規作成時・履歴からの複製時に自動入力します。変更は登録画面で行い、バージョンを確認して他端末との競合を拒否します。未登録では下書き保存・発行を許可しません。
+初回ログイン後に発行者名（必須）・住所・電話番号を登録します。登録先は `receiptUsers/{uid}/settings/issuer` です。登録した情報は次回ログイン時・新規作成時・履歴からの複製時に自動入力します。変更は登録画面で行い、バージョンを確認して他端末との競合を拒否します。発行時には発行者情報の登録が必要です。下書きは未登録・入力途中でも保存できます。
 
 下書きは `receiptUsers/{uid}/drafts` に保存し、同じ伝票No.・永久伝票No.の下書きは更新します。発行済みは `receiptUsers/{uid}/receipts` に新規記録し、従来の監査記録 `receiptIssuances` とパスキーカウンター更新を同じトランザクションで確定します。過去に発行した内容・発行者は後からのプロフィール変更で更新しません。履歴では最新100件の下書きと最新100件の発行済みを表示します。発行済みの「内容を複製」は新しい伝票番号の入力用コピーであり、過去の発行記録の書き換えではありません。
 
@@ -152,3 +152,7 @@ firebase deploy --only hosting:portal --project urakata-app --non-interactive
 LMC defaults to a fresh checkout of its remote main branch; an explicit `LMC_APP_SOURCE` can pin a reviewed checkout. The old implicit sibling checkout is no longer used. Both hosting configurations run `scripts/verify-hosting.mjs`: it checks the required app manifest, the currently published app list, built entry points and shared resources. Missing apps or an unavailable production check stop deployment. Keep `hosting-apps.json` synchronized with intentional directory changes. Tests: `node --test tests/hosting.test.mjs`.
 
 MG12 source changes and the hosting protections must be pushed to the portal repository; deployments from an older source tree will otherwise restore an outdated app list. The prepared MG12 config is retained for reviewed complete exports only.
+
+### 作成開始と入力途中の下書き
+
+請求書・領収書を通常のURLで開いてログインすると、共通の開始画面で「新規作成」または「下書きから編集」を選びます。発行済みリンクは従来どおり直接表示します。下書きの選択一覧は本人分だけで、宛先・件名（但し書き）・保存日時を表示します。下書きは未入力項目があっても保存可能で、再開後の保存は同じ下書きを更新します。新規作成では別の下書きを作り、既存分を上書きしません。保存APIでは入力の型・長さ・許容値と所有者を検証し、発行時は従来どおり必須項目・発行者・振込先・パスキーを検証します。

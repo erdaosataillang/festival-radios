@@ -13,7 +13,7 @@ function setup({claims={uid:'user1',line:true,registered:true,auth_time:1000},us
  const snap=(path)=>({exists:rows.has(path),data:()=>rows.get(path),get:key=>rows.get(path)?.[key],id:path.split('/').pop()});
  const doc=path=>({path,id:path.split('/').pop(),get:async()=>snap(path),create:async value=>{if(rows.has(path))throw Error('exists');rows.set(path,value);writes++;},collection:name=>collection(path+'/'+name)});
  let generated=0;
- const collection=path=>({path,doc:name=>doc(path+'/'+(name||'auto'+(++generated))),limit(){return this},orderBy(){return this},get:async()=>{const docs=[...rows.keys()].filter(key=>key.startsWith(path+'/')&&!key.slice(path.length+1).includes('/')).map(snap);return {docs,size:docs.length}}});
+ const collection=path=>({path,doc:name=>doc(path+'/'+(name||('auto'+(++generated)).padEnd(20,'0'))),limit(){return this},orderBy(){return this},get:async()=>{const docs=[...rows.keys()].filter(key=>key.startsWith(path+'/')&&!key.slice(path.length+1).includes('/')).map(snap);return {docs,size:docs.length}}});
  const db={doc,collection,collectionGroup:name=>({orderBy(){return this},limit(){return this},get:async()=>({docs:[...rows.keys()].filter(key=>key.split('/').at(-2)===name).map(snap)})}),runTransaction:async callback=>{const pending=[];const transaction={get:ref=>ref.get(),create:(ref,value)=>{pending.push(()=>{if(rows.has(ref.path))throw Error('exists');rows.set(ref.path,value);writes++})},delete:ref=>pending.push(()=>{rows.delete(ref.path);writes++}),update:(ref,value)=>pending.push(()=>{rows.set(ref.path,{...rows.get(ref.path),...value});writes++})};const result=await callback(transaction);pending.forEach(f=>f());return result;}};
  const fake={
   generateRegistrationOptions:async options=>{assert.equal(options.rpID,'app.urakatabu.com');assert.equal(options.authenticatorSelection.userVerification,'required');return {challenge:'registration-challenge'}},
@@ -40,7 +40,7 @@ test('本人確認なし・署名検証失敗では発行記録を作らない',
 test('実検証ライブラリで不正なWebAuthn応答を拒否',async()=>{const s=setup({realVerifier:true});s.key();const id='a'.repeat(32);s.rows.set('receiptChallenges/'+id,{uid:'user1',kind:'issuance',challenge:'issue-challenge',pdfHash:'a'.repeat(64),expiresAt:{toMillis:()=>2000000}});assert.equal((await s.call('/issue/verify',{challengeId:id,pdfHash:'a'.repeat(64),response:{id:'key1',response:{}}})).code,401)});
 test('発行者の初回登録・自動取得・更新と競合拒否',async()=>{const s=setup({issuerProfile:null});assert.equal((await s.call('/me')).body.issuer,null);const data={name:'会社名',address:'所在地',phone:'電話'};const created=await s.call('/issuer',{issuer:data,version:null});assert.equal(created.code,200);assert.equal(created.body.issuer.version,1);assert.equal((await s.call('/me')).body.issuer.name,'会社名');assert.equal((await s.call('/issuer',{issuer:{...data,name:'変更後'},version:1})).code,200);assert.equal((await s.call('/issuer',{issuer:{...data,name:'古い画面からの変更'},version:1})).code,409);assert.equal((await s.call('/me')).body.issuer.name,'変更後')});
 test('未ログインで発行者や履歴を読み書きできない',async()=>{const s=setup({claims:null});assert.equal((await s.call('/issuer',{issuer:{name:'test'},version:null})).code,401);assert.equal((await s.call('/drafts',{receipt:sample,issuerVersion:1})).code,401);assert.equal((await s.call('/history')).code,401)});
-test('登録前には下書き保存も発行もできない',async()=>{const s=setup({issuerProfile:null});s.key();assert.equal((await s.call('/drafts',{receipt:sample,issuerVersion:1})).code,409);assert.equal((await s.call('/issue/options',{pdfHash:'a'.repeat(64)})).code,409)});
+test('旧形式の保存と発行は発行者登録が必要',async()=>{const s=setup({issuerProfile:null});s.key();assert.equal((await s.call('/drafts',{receipt:sample,issuerVersion:1})).code,409);assert.equal((await s.call('/issue/options',{pdfHash:'a'.repeat(64)})).code,409)});
 test('下書きはFirebaseに保存され同一伝票は更新される',async()=>{const s=setup();assert.equal((await s.call('/drafts',{receipt:{...sample,uid:'user2',issuer:'偽の名前'},issuerVersion:1})).code,200);assert.equal((await s.call('/drafts',{receipt:{...sample,amount:'50000'},issuerVersion:1})).code,200);const records=(await s.call('/history')).body.records;assert.equal(records.length,1);assert.equal(records[0].kind,'draft');assert.equal(records[0].data.amount,50000);assert.equal(records[0].data.issuer,sample.issuer);assert.equal([...s.rows.values()].filter(d=>d.receipt).length,1)});
 test('別アカウントから他人の発行者・記録にアクセスできない',async()=>{const s=setup();await s.call('/drafts',{receipt:sample,issuerVersion:1});const other=setup({claims:{uid:'user2',line:true,registered:true,auth_time:1000}});for(const [key,value] of s.rows)other.rows.set(key,value);assert.equal((await other.call('/me')).body.issuer,null);assert.deepEqual((await other.call('/history')).body.records,[]);await other.call('/issuer',{issuer:{name:'別の発行者'},version:null});assert.equal(s.rows.get('receiptUsers/user1/settings/issuer').name,sample.issuer)});
 test('発行成功時に記録と監査を同じトランザクションで保存し、過去の発行者を保持',async()=>{const s=setup();s.key();const options=await s.call('/issue/options',{pdfHash:'a'.repeat(64)});const issued=await s.call('/issue/verify',{challengeId:options.body.challengeId,pdfHash:'a'.repeat(64),response:{id:'key1'},receipt:{recipient:'認証後の差し替え'}});assert.equal(issued.code,200);const history=(await s.call('/history')).body.records;assert.equal(history[0].kind,'issued');assert.equal(history[0].data.recipient,sample.recipient);assert.equal(history[0].data.issuer,sample.issuer);assert.equal(history[0].pdfHash,'a'.repeat(64));assert(s.rows.has('receiptIssuances/'+issued.body.issuanceId));assert(s.rows.has('receiptUsers/user1/receipts/'+issued.body.issuanceId));await s.call('/issuer',{issuer:{name:'新しい発行者'},version:1});assert.equal((await s.call('/history')).body.records[0].data.issuer,sample.issuer)});
@@ -49,6 +49,47 @@ test('PDFに登録情報と違う発行者を差し込んだ要求を拒否',asy
 const testBank={name:'テスト銀行',branch:'支店',type:'普通',number:'0000001',holder:'テスト'};
 const invoiceSample={...sample,number:'100',subject:'作業費',dueDate:'2026-11-30',deliveryDate:'2026-10-31',taxRate:10,items:[{name:'作業費',quantity:'1',unitPrice:59091}],bank:testBank};
 const invoiceIssuer={name:sample.issuer,address:sample.address,phone:sample.phone,version:1,bank:testBank};
+test('請求書・領収書は発行者未登録でも未入力の下書きを保存・再開・上書きできる',async()=>{
+ for(const prefix of ['','/invoices']){
+  const s=setup({issuerProfile:null});
+  const draft={recipient:'入力途中',amount:'',items:[{name:'',quantity:'',unitPrice:''}],note:'メモだけ保存'};
+  const saved=await s.call(prefix+'/drafts',{receipt:draft,draftId:null,issuerVersion:null});
+  assert.equal(saved.code,200);
+  const rows=(await s.call(prefix+'/history')).body.records;
+  assert.equal(rows.length,1);assert.equal(rows[0].kind,'draft');
+  assert.equal(rows[0].data.recipient,'入力途中');assert.equal(rows[0].data.issuer,'');
+  assert.equal((await s.call(prefix+'/drafts',{receipt:{...draft,recipient:'続きの入力'},draftId:saved.body.id,issuerVersion:null})).code,200);
+  const updated=(await s.call(prefix+'/history')).body.records;
+  assert.equal(updated.length,1);assert.equal(updated[0].data.recipient,'続きの入力');
+  assert(![...s.rows.keys()].some(k=>k.startsWith('receiptIssuances/')||k.startsWith('receiptSettings/')));
+ }
+});
+test('下書きは複数保持し、他人の下書きIDで上書きも新規作成もできない',async()=>{
+ for(const prefix of ['','/invoices']){
+  const s=setup();
+  const body={receipt:{recipient:'一件目'},draftId:null,issuerVersion:1};
+  const a=await s.call(prefix+'/drafts',body),b=await s.call(prefix+'/drafts',{...body,receipt:{recipient:'二件目'}});
+  assert.notEqual(a.body.id,b.body.id);
+  assert.equal((await s.call(prefix+'/history')).body.records.length,2);
+  const other=setup({claims:{uid:'user2',line:true,registered:true},issuerProfile:null});
+  for(const [key,value] of s.rows)other.rows.set(key,value);
+  assert.equal((await other.call(prefix+'/drafts',{receipt:{recipient:'他人からの変更'},draftId:a.body.id,issuerVersion:null})).code,404);
+  assert.deepEqual((await other.call(prefix+'/history')).body.records,[]);
+  assert.equal(other.writes,0);
+ }
+});
+test('下書きの発行者偽装・巨大入力・不正値を拒否または除去し、不完全な内容は発行不可',async()=>{
+ const s=setup({issuerProfile:invoiceIssuer});s.key();
+ const saved=await s.call('/invoices/drafts',{receipt:{recipient:'',issuer:'偽装',bank:{number:'999'},items:[{name:'',quantity:'',unitPrice:''}]},draftId:null,issuerVersion:1});
+ assert.equal(saved.code,200);
+ const draft=(await s.call('/invoices/history')).body.records[0].data;
+ assert.equal(draft.issuer,sample.issuer);assert.deepEqual(draft.bank,testBank);
+ assert.equal((await s.call('/invoices/issue/options',{receipt:draft,issuerVersion:1,pdfHash:'a'.repeat(64)})).code,400);
+ for(const [prefix,receipt] of [['',{recipient:'a'.repeat(101)}],['',{amount:'-1'}],['',{date:'2026-02-30'}],['/invoices',{items:Array(26).fill({name:'',quantity:'1',unitPrice:'0'})}],['/invoices',{items:[{name:'',quantity:'NaN',unitPrice:'1'}]}]]){
+  assert.equal((await s.call(prefix+'/drafts',{receipt,draftId:null,issuerVersion:1})).code,400);
+ }
+ assert.equal((await setup({claims:null}).call('/drafts',{receipt:{},draftId:null,issuerVersion:null})).code,401);
+});
 test('領収書から発行者を変更しても請求書の振込先を消さない',async()=>{const s=setup({issuerProfile:invoiceIssuer});await s.call('/issuer',{issuer:{name:'更新後'},version:1});assert.equal((await s.call('/me')).body.issuer.bank.number,'0000001')});
 test('請求書のログインコードを領収書の戻り先に転用できない',async()=>{const s=setup(),verifier='a'.repeat(48);const r=await s.call('/auth/code',{clientId:'invoice',redirectUri:APP+'/invoice/',codeChallenge:hash(verifier),codeChallengeMethod:'S256'},ACCOUNT);assert.equal(r.code,200);assert.equal((await s.call('/auth/exchange',{code:r.body.code,codeVerifier:verifier,redirectUri:APP+'/recipt/'})).code,401);assert.equal((await s.call('/auth/exchange',{code:r.body.code,codeVerifier:verifier,redirectUri:APP+'/invoice/'})).code,200)});
 test('請求書と領収書の下書き・発行記録と認証を分離',async()=>{const s=setup({issuerProfile:invoiceIssuer});s.key();assert.equal((await s.call('/invoices/drafts',{receipt:invoiceSample,issuerVersion:1})).code,200);assert.equal((await s.call('/history')).body.records.length,0);assert.equal((await s.call('/invoices/history')).body.records[0].data.total,65000);const r=await s.call('/invoices/issue/options',{pdfHash:'a'.repeat(64),receipt:invoiceSample,issuerVersion:1});assert.equal(r.code,200);const body={challengeId:r.body.challengeId,pdfHash:'a'.repeat(64),response:{id:'key1'}};assert.equal((await s.call('/issue/verify',body)).code,401);assert.equal((await s.call('/invoices/issue/verify',body)).code,200);const history=(await s.call('/invoices/history')).body.records;assert.equal(history.filter(x=>x.kind==='issued').length,1);assert.equal((await s.call('/history')).body.records.length,0)});

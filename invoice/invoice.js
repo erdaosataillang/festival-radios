@@ -21,7 +21,7 @@ function renderItems(){
 function svgElement(tag,attributes={},text){const n=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [key,value] of Object.entries(attributes))n.setAttribute(key,value);if(text!==undefined)n.textContent=text;return n;}
 let issuedSnapshot;
 function render(){
- const d=issuedSnapshot||data(),title=documentTitles[d.documentVariant]||documentTitles.invoice,estimate=d.documentVariant==='estimate',svg=document.querySelector('.receipt-svg');svg.replaceChildren();let calc;try{calc=invoiceMath.calculate(d.items,Number(d.taxRate))}catch(error){el('totals').replaceChildren();const p=document.createElement('p');p.className='error';p.textContent=error.message;el('totals').append(p);calc={items:[],subtotal:0,tax:0,total:0}}
+ const d=issuedSnapshot||data(),title=documentTitles[d.documentVariant]||documentTitles.invoice,estimate=d.documentVariant==='estimate',svg=document.querySelector('.receipt-svg');svg.replaceChildren();let calc;try{calc=invoiceMath.calculate(d.items,Number(d.taxRate))}catch(error){el('totals').replaceChildren();const p=document.createElement('p');p.className='error';p.textContent=d.items.some(item=>item.quantity===''||item.unitPrice==='')?'明細は入力途中です。このまま下書き保存できます。':error.message;el('totals').append(p);calc={items:[],subtotal:0,tax:0,total:0}}
  if(calc.items.length){const summary=el('totals');summary.replaceChildren();for(const [label,value] of [['小計',calc.subtotal],['消費税',calc.tax],['税込合計',calc.total]]){const row=document.createElement('div'),a=document.createElement('span'),b=document.createElement('span');a.textContent=label;b.textContent='¥'+amount(value);row.append(a,b);summary.append(row)}}
  const line=(x,y,x2,y2,width=.5,color='#000')=>svg.append(svgElement('line',{x1:x,y1:y,x2,y2,stroke:color,'stroke-width':width}));
  const rect=(x,y,width,height,fill='none',stroke='none',strokeWidth=.5)=>svg.append(svgElement('rect',{x,y,width,height,fill,stroke,'stroke-width':strokeWidth}));
@@ -107,8 +107,8 @@ function renderHistory(){
   const info=document.createElement('div'),badge=document.createElement('span');
   badge.className='record-kind '+record.kind;
   badge.textContent=({issued:'発行済み',past:'過去分',draft:'自分の下書き'}[record.kind])+'・'+(documentTitles[record.data.documentVariant]||documentTitles.invoice);
-  const title=document.createElement('strong');title.textContent=record.data.recipient+' '+(record.data.honorific||'');
-  const detail=document.createElement('small');detail.textContent=(record.kind!=='draft'?'No.'+record.data.number+' / ':'')+'¥'+amount(record.data.total);
+  const title=document.createElement('strong');title.textContent=record.data.recipient?record.data.recipient+' '+(record.data.honorific||''):'宛先未入力';
+  const detail=document.createElement('small');detail.textContent=(record.kind!=='draft'?'No.'+record.data.number+' / ':'')+(record.kind==='draft'&&(!Number.isFinite(Number(record.data.total))||Number(record.data.total)<=0)?'金額未入力':'¥'+amount(record.data.total));
   const subject=document.createElement('small');subject.textContent=record.data.subject;
   const issuer=document.createElement('small');issuer.textContent=[record.data.date,record.data.issuer].filter(Boolean).join(' / ');
   info.append(badge,title,detail,subject,issuer);
@@ -119,20 +119,32 @@ function renderHistory(){
   const b=document.createElement('button');b.type='button';b.textContent=record.kind==='past'?'詳細':record.kind==='issued'?'内容を複製':'編集';
   b.onclick=()=>{
    if(record.kind==='past'){window.dispatchEvent(new CustomEvent('invoice-past-detail',{detail:record.data}));return;}
-   fields.forEach(id=>el(id).value=record.data[id]??({documentVariant:'invoice',taxRate:'10',seal:'hide',sealShape:'round',sealFont:'mincho',signatureMode:'unsigned'}[id]||''));
-   items=record.data.items.map(item=>({name:item.name,quantity:String(item.quantity),unitPrice:String(item.unitPrice)}));
-   draftId=record.kind==='draft'?record.id:null;el('number').value='';renderItems();window.receiptSession.applyIssuer();showView('input');render();status(record.kind==='issued'?'内容を複製しました。元の記録は変更されません。':'下書きを読み込みました。');
+   openRecord(record);
   };
   actions.append(b);row.append(info,actions);root.append(row);
  }
 }
-async function saveDraft(){if(!valid())return false;[el('save'),el('save-preview')].forEach(b=>b.disabled=true);status('サーバーに保存中…');try{const saved=await window.receiptSession.saveDraft(data(),draftId);draftId=saved.id;status('サーバーに下書きを保存しました。');try{await window.receiptSession.refreshHistory()}catch{el('cloud-history-status').textContent='保存済みです。再読み込みしてください。'}return true}catch(error){status(error.message);el('pdf-status').textContent=error.message;return false}finally{[el('save'),el('save-preview')].forEach(b=>b.disabled=false)}}
+function openRecord(record){
+ issuedSnapshot=undefined;
+ fields.forEach(id=>el(id).value=record.data[id]??({documentVariant:'invoice',taxRate:'10',seal:'hide',sealShape:'round',sealFont:'mincho',signatureMode:'unsigned'}[id]||''));
+ items=record.data.items.map(item=>({name:item.name,quantity:String(item.quantity),unitPrice:String(item.unitPrice)}));
+ draftId=record.kind==='draft'?record.id:null;el('number').value='';renderItems();window.receiptSession.applyIssuer();showView('input');render();status(record.kind==='issued'?'内容を複製しました。元の記録は変更されません。':'下書きを読み込みました。');
+}
+function newDocument(){
+ draftId=null;issuedSnapshot=undefined;el('form').reset();
+ const date=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo'}).format(new Date());
+ el('date').value=date;el('deliveryDate').value=date;
+ const [year,month]=date.split('-').map(Number);el('dueDate').value=new Date(Date.UTC(year,month,0)).toISOString().slice(0,10);
+ el('number').value='';items=[{name:'',quantity:'1',unitPrice:'0'}];renderItems();window.receiptSession.applyIssuer();showView('input');render();status('新しい請求書を作成します。');el('recipient').focus();
+}
+window.documentEditor={newDocument,openDraft:record=>openRecord(record)};
+async function saveDraft(){if(!window.receiptSession?.profile)return false;[el('save'),el('save-preview')].forEach(b=>b.disabled=true);status('サーバーに保存中…');try{const saved=await window.receiptSession.saveDraft(data(),draftId);draftId=saved.id;status('サーバーに下書きを保存しました。');try{await window.receiptSession.refreshHistory()}catch{el('cloud-history-status').textContent='保存済みです。再読み込みしてください。'}return true}catch(error){status(error.message);el('pdf-status').textContent=error.message;return false}finally{[el('save'),el('save-preview')].forEach(b=>b.disabled=false)}}
 async function issue(){if(!valid())return;showView('preview');render();const b=el('print-preview'),link=el('pdf-download');if(b.disabled)return;let snapshot=JSON.stringify(data());if(link.dataset.signature===snapshot&&link.href.startsWith('blob:')){const a=document.createElement('a');a.href=link.href;a.target='_blank';a.rel='noopener';a.click();return}b.disabled=true;b.textContent='PDF作成中…';link.hidden=true;try{el('number').value=await window.receiptSession.nextInvoiceNumber();snapshot=JSON.stringify(data());render();const blob=await createReceiptPdf(document.querySelector('.receipt-svg'));b.textContent='本人確認中…';await window.receiptSession.authorizeIssue(blob,JSON.parse(snapshot));if(snapshot!==JSON.stringify(data()))throw Error('内容が変わりました。再度確認してください。');if(link.href.startsWith('blob:'))URL.revokeObjectURL(link.href);link.href=URL.createObjectURL(blob);link.download=(documentTitles[JSON.parse(snapshot).documentVariant]||documentTitles.invoice)+'_'+el('number').value.replace(/[\\/:*?"<>|]/g,'_')+'.pdf';link.dataset.signature=snapshot;link.hidden=false;el('pdf-status').textContent='発行しました。PDFを開いて印刷、または保存してください。'}catch(error){el('number').value='';render();el('pdf-status').textContent=error.message||'発行できませんでした。'}finally{b.disabled=false;b.textContent=link.dataset.signature===snapshot&&!link.hidden?'PDFを開く':'本人確認して発行'}}
 el('form').oninput=()=>{render();status('')};el('form').onsubmit=e=>{e.preventDefault();issue()};
 el('add-item').onclick=()=>{if(items.length<25){items.push({name:'',quantity:'1',unitPrice:'0'});renderItems();render();el('item-'+(items.length-1)+'-name').focus()}};
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>showView(b.dataset.view));
 el('show-preview').onclick=()=>{if(valid())showView('preview')};el('save').onclick=saveDraft;el('save-preview').onclick=async()=>{if(await saveDraft())showView('history')};el('print-preview').onclick=issue;
-el('new').onclick=()=>{draftId=null;el('number').value='';el('recipient').value='';el('subject').value='';items=[{name:'',quantity:'1',unitPrice:'0'}];renderItems();window.receiptSession.applyIssuer();showView('input');render();el('recipient').focus()};
+el('new').onclick=newDocument;
 el('history-refresh').onclick=async()=>{el('history-refresh').disabled=true;try{await window.receiptSession.refreshHistory()}catch(e){el('cloud-history-status').textContent=e.message}finally{el('history-refresh').disabled=false}};
 window.addEventListener('receipt-cloud-history',e=>{records=e.detail;renderHistory();el('cloud-history-status').textContent=''});
 ['seal','sealName','sealShape','sealFont','signatureMode'].forEach(id=>el(id).oninput=render);el('load-certificate').onclick=loadReceiptCertificate;el('clear-certificate').onclick=forgetReceiptCertificate;

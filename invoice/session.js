@@ -68,8 +68,7 @@ async function refreshHistory(){
  const result=await api('/invoices/history');window.dispatchEvent(new CustomEvent('receipt-cloud-history',{detail:result.records}));return result.records;
 }
 async function saveDraft(receipt,draftId){
- if(!issuer?.bank?.number){editIssuer();throw new Error('先に発行者・振込先を登録してください。');}
- return api('/invoices/drafts',{receipt,draftId,issuerVersion:issuer.version});
+ return api('/invoices/drafts',{receipt,draftId,issuerVersion:issuer?.version??null});
 }
 el('issuer-profile-form').onsubmit=async event=>{
  event.preventDefault();const button=el('issuer-dialog-save');button.disabled=true;el('issuer-dialog-status').textContent='保存中…';
@@ -158,7 +157,7 @@ async function start(){
  }
  if(issuer)applyIssuer();
  window.dispatchEvent(new Event('receipt-auth-ready'));
- refreshHistory().catch(()=>{el('cloud-history-status').textContent='履歴を読み込めませんでした。「再読み込み」を押してください。'});
+
  observeSession();
 }
 
