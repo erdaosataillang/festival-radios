@@ -2,7 +2,7 @@
 <html lang="ja" data-astryx-theme="neutral" data-theme="light" class="official-ui">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>機材リスト | 裏方部</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/vendor/astryx/neutral-0.7.11.css"><link rel="stylesheet" href="../assets/astryx-ui.css?v=2"><link rel="stylesheet" href="../assets/account-header.css?v=lmc-dialog-1"><link rel="stylesheet" href="shipping.css?v=desktop-menus-1"><script type="module" src="shipping.js?v=desktop-menus-1"></script></head>
+<link rel="stylesheet" href="../assets/vendor/astryx/neutral-0.7.11.css"><link rel="stylesheet" href="../assets/astryx-ui.css?v=2"><link rel="stylesheet" href="../assets/account-header.css?v=lmc-dialog-1"><link rel="stylesheet" href="shipping.css?v=bamiri-labels-1"><script type="module" src="shipping.js?v=bamiri-labels-1"></script></head>
 <body><header class="app-header"><a href="/" class="brand"><img src="../assets/urakata_logo.svg" alt="" width="28" height="28">裏方部 アプリ</a><span class="header-divider"></span><strong>機材リスト</strong><urakata-account></urakata-account></header>
 <section id="auth-panel"><p id="auth-status" role="status">ログインを確認しています。</p><button id="login-receipt" disabled>裏方アカウントでログイン</button><button id="retry-session" hidden>再試行</button></section>
 <main id="workspace" hidden>
@@ -28,12 +28,12 @@
 </section></form></section>
 <aside class="side-panels"><section class="box-panel"><div class="section-heading"><h2>箱</h2></div><p class="printing-subtitle">機材を入れる箱・ケースを登録</p><div id="box-list"></div><div class="box-create"><input id="box-name" maxlength="60" placeholder="例：マイクケース" aria-label="新しい箱の名前"><button id="add-box" type="button">追加</button></div></section>
 <section class="printing"><div class="section-heading"><h2>印刷する</h2><svg class="print-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6z"/></svg></div><p class="printing-subtitle">同じ機材リストから作成します。</p>
-<div class="label-settings"><label>ラベル用紙<select id="paper"><option value="80322">小 A-one 80322（40面）</option><option value="28387">標準 A-one 28387（10面）</option></select></label>
-<label>ラベルの内容<select id="label-kind"><option value="address">宛名</option><option value="contents">箱別の内容物</option></select></label>
+<details class="bamiri-settings" open><summary>箱用バミリラベル</summary><label>現場名<input id="site" maxlength="100" placeholder="例：○○ホール 公演名" form="shipment-form"></label><label>使用日<input id="labelDate" type="date" form="shipment-form"></label><div class="label-settings"><label>ラベル用紙<select id="paper"><option value="80322">小 A-one 80322（40面）</option><option value="28387">標準 A-one 28387（10面）</option></select></label>
+<label>ラベルの内容<select id="label-kind"><option value="bamiri">バミリ（箱名・内容物・日付・現場名）</option><option value="address">宛名</option><option value="contents">箱別の内容物</option></select></label>
 <label>印刷開始位置<select id="start-cell"></select></label></div><div class="pair"><label>印刷する箱<select id="print-box"></select></label></div>
-<details class="print-adjust shipment-only"><summary>印刷位置の微調整</summary><div class="pair"><label>横位置の補正（mm）<input id="offset-x" type="number" min="-10" max="10" step=".1" value="0"></label><label>縦位置の補正（mm）<input id="offset-y" type="number" min="-10" max="10" step=".1" value="0"></label></div></details>
-<p class="hint shipment-only">A4縦・倍率100%・余白なし・ヘッダーとフッターなしで印刷してください。最初に普通紙で位置を確認できます。28387はレーザープリンター用です。</p>
-<label hidden>帳票<select id="list-version"><option value="check">出荷チェック用</option><option value="enclosed">同梱用</option></select></label>
+<details class="print-adjust"><summary>印刷位置の微調整</summary><div class="pair"><label>横位置の補正（mm）<input id="offset-x" type="number" min="-10" max="10" step=".1" value="0"></label><label>縦位置の補正（mm）<input id="offset-y" type="number" min="-10" max="10" step=".1" value="0"></label></div></details>
+<p class="hint">A4縦・倍率100%・余白なし・ヘッダーとフッターなしで印刷してください。最初に普通紙で位置を確認できます。28387はレーザープリンター用です。</p>
+<button id="print-bamiri" type="button">バミリラベルを確認</button></details><label hidden>帳票<select id="list-version"><option value="check">出荷チェック用</option><option value="enclosed">同梱用</option></select></label>
 <div class="list-print-actions"><button id="print-check" type="button"><strong>出荷チェック用</strong><span>出荷・返却の確認欄付き</span></button><button id="print-enclosed" type="button"><strong>同梱用</strong><span>機材名・数量・箱・備考</span></button></div>
 <details class="list-print-options"><summary>リストの印刷設定</summary><label>まとめ方<select id="list-layout"><option value="all">一覧にまとめる</option><option value="boxes">箱ごとに改ページ</option></select></label></details>
 <p class="hint">機材リストはA4縦で印刷します。印刷画面からPDFとして保存できます。</p><div class="actions"><button id="preview-labels" class="shipment-only">ラベルを確認</button><button id="preview-list" hidden>機材リストを確認</button></div>

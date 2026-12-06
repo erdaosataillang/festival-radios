@@ -8,6 +8,12 @@ function validateShipment(value,fail){
  const recordType=value?.recordType??'shipment';
  if(!['shipment','contents'].includes(recordType))fail(400,'データの種類を確認してください。');
  const data={recordType};
+ for(const [key,max] of [['site',100],['labelDate',10]]){
+  const v=value[key]??'';
+  if(typeof v!=='string'||v.length>max)fail(400,'現場名・使用日を確認してください。');
+  data[key]=v.trim();
+ }
+ if(data.labelDate&&!/^\d{4}-\d{2}-\d{2}$/.test(data.labelDate))fail(400,'使用日を確認してください。');
  for(const [key,max,required] of [['title',100,true],['recipient',120,true],['postal',12],['address',400,true],['phone',30],['sender',200],['senderAddress',400],['date',10],['tracking',100],['note',500]])
   data[key]=text(key,max,required&&!(recordType==='contents'&&['recipient','address'].includes(key)));
  if(data.date&&!/^\d{4}-\d{2}-\d{2}$/.test(data.date))fail(400,'出荷日を確認してください。');

@@ -1,6 +1,6 @@
 import {api,setupSession} from './session.js?v=1';
 const el=id=>document.getElementById(id);
-const fields=['title','date','recipient','postal','address','phone','sender','senderAddress','tracking','note'];
+const fields=['site','labelDate','title','date','recipient','postal','address','phone','sender','senderAddress','tracking','note'];
 const statuses={preparing:'準備中',ready:'梱包済み',shipped:'出荷済み',delivered:'配達済み'};
 const papers={
  '80322':{columns:4,rows:10,width:52.5,height:29.7,left:0,top:0},
@@ -21,6 +21,7 @@ function openShipment(record={recordType:'contents'}){
  el('title-caption').textContent=contents?'リスト名':'出荷名';
  el('date-caption').textContent=contents?'作成日':'出荷日';version=record.version??null;
  for(const key of fields)el(key).value=record[key]??'';
+ if(!record.labelDate)el('labelDate').value=record.date||new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo'}).format(new Date());
  if(!record.date)el('date').value=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo'}).format(new Date());
  el('shipment-status').value=record.status??'preparing';
  items=(record.items??[{name:'',quantity:1,box:1,note:'',packed:false}]).map(item=>({...item}));
@@ -151,6 +152,7 @@ async function saveShipment(manual=false){
 el('shipment-form').onsubmit=event=>{event.preventDefault();saveShipment(true);};
 el('shipment-form').addEventListener('input',scheduleSave);
 el('shipment-form').addEventListener('change',scheduleSave);
+for(const key of ['site','labelDate'])el(key).addEventListener('input',scheduleSave);
 window.addEventListener('online',scheduleSave);
 el('toggle-saved').onclick=()=>{
  const open=el('workspace').classList.toggle('saved-open');
@@ -192,6 +194,11 @@ function validPrint(){
  updateBoxes();return true;
 }
 el('preview-labels').onclick=()=>{
+ if(el('label-kind').value==='bamiri'&&(!el('site').value.trim()||!el('labelDate').value)){
+  status('バミリラベルの現場名と使用日を入力してください。');
+  el(!el('site').value.trim()?'site':'labelDate').focus();return;
+ }
+
  if(!validPrint())return;
  const paper=papers[el('paper').value],capacity=paper.rows*paper.columns;
  const offsetX=Number(el('offset-x').value),offsetY=Number(el('offset-y').value);
@@ -202,7 +209,13 @@ el('preview-labels').onclick=()=>{
   if(!sheet||position>=capacity){sheet=node('div',undefined,'sheet');sheets.push(sheet);position=position>=capacity?0:position;}
   const label=node('div',undefined,'label'+(paper.columns===4?' small':''));
   Object.assign(label.style,{left:(paper.left+(position%paper.columns)*paper.width+offsetX)+'mm',top:(paper.top+Math.floor(position/paper.columns)*paper.height+offsetY)+'mm',width:paper.width+'mm',height:paper.height+'mm'});
-  if(el('label-kind').value==='address'){
+  if(el('label-kind').value==='bamiri'){
+   label.classList.add('bamiri-label');
+   label.append(node('div',el('site').value,'bamiri-site'),node('strong',boxName(box),'bamiri-box'));
+   const contents=node('div',undefined,'bamiri-contents');
+   for(const item of items.filter(item=>item.box===box))contents.append(node('div',item.name+' × '+item.quantity));
+   label.append(contents,node('div',el('labelDate').value,'bamiri-date'));
+  }else if(el('label-kind').value==='address'){
    label.append(node('div',el('postal').value?'〒'+el('postal').value:''),node('div',el('address').value),node('strong',el('recipient').value),node('div',[el('phone').value?'TEL '+el('phone').value:'',boxName(box)+' / '+items.reduce((max,item)=>Math.max(max,item.box),1)].filter(Boolean).join('  ')));
    if(el('sender').value)label.append(node('div','差出人 '+el('sender').value));
   }else{
@@ -213,6 +226,7 @@ el('preview-labels').onclick=()=>{
  }
  showPrint(sheets);
 };
+el('print-bamiri').onclick=()=>{el('label-kind').value='bamiri';el('preview-labels').click();};
 el('preview-list').onclick=()=>{
  if(!validPrint())return;
  const shipment=read(),boxes=selectedBoxes(),pages=[];
@@ -267,6 +281,7 @@ const menuActions=[
   }),''],
   ['出荷チェック用を印刷…',()=>el('print-check').click(),''],
   ['同梱用を印刷…',()=>el('print-enclosed').click(),''],
+  ['バミリラベルを印刷…',()=>el('print-bamiri').click(),''],
  ]],
  ['編集',[
   ['機材を追加',()=>{
