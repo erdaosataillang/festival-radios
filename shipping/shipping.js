@@ -17,6 +17,9 @@ function openShipment(record={}){
  el('shipment-status').value=record.status??'preparing';
  items=(record.items??[{name:'',quantity:1,box:1,note:'',packed:false}]).map(item=>({...item}));
  renderItems();baseline=JSON.stringify(read());
+ el('editor-kind').textContent=id?'保存済みの出荷':'新規出荷';
+ el('editor-title').textContent=record.title||'出荷情報';
+ renderList();
  status(id?'保存した出荷を開きました。':'新しい出荷です。');
 }
 async function replaceEditor(action){
@@ -55,11 +58,15 @@ function renderList(){
  const rows=shipments.filter(record=>[record.title,record.recipient,record.tracking].some(value=>value.toLowerCase().includes(query)));
  el('shipments').replaceChildren(...rows.map(record=>{
   const button=document.createElement('button');button.className='shipment';
+  button.setAttribute('aria-current',String(record.id===id));
   const title=document.createElement('strong');title.textContent=record.title;
-  const detail=document.createElement('small');detail.textContent=[record.recipient,record.date,statuses[record.status]].filter(Boolean).join(' / ');
-  button.append(title,detail);button.onclick=()=>replaceEditor(()=>openShipment(record));return button;
+  const detail=document.createElement('small');detail.textContent=record.recipient;
+  const meta=document.createElement('span');meta.className='shipment-meta';
+  const date=document.createElement('small');date.textContent=record.date||'日付未設定';
+  const badge=document.createElement('span');badge.className='state-badge '+record.status;badge.textContent=statuses[record.status];meta.append(date,badge);
+  button.append(title,detail,meta);button.onclick=()=>replaceEditor(()=>openShipment(record));return button;
  }));
- if(!rows.length)el('shipments').textContent='出荷データはありません。';
+ if(!rows.length){const empty=document.createElement('p');empty.className='empty-list';empty.textContent=shipments.length?'一致する出荷がありません。':'出荷データはまだありません。';el('shipments').append(empty);}
 }
 async function reload(){
  try{shipments=(await api('/shipping/shipments')).shipments;renderList();}
@@ -74,6 +81,7 @@ el('shipment-form').onsubmit=async event=>{
  try{
   const saved=await api('/shipping/shipments'+(id?'/'+id:''),{shipment,version});
   id=saved.id;version=saved.version;baseline=snapshot;
+  el('editor-kind').textContent='保存済みの出荷';el('editor-title').textContent=shipment.title;
   status(changed()?'保存しました。保存後の変更があります。':'出荷情報を保存しました。');
   await reload();
  }catch(error){status(error.message);}

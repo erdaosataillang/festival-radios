@@ -1,30 +1,37 @@
 <!doctype html>
-<html lang="ja" data-astryx-theme="neutral" class="official-ui">
+<html lang="ja" data-astryx-theme="neutral" data-theme="light" class="official-ui">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>出荷管理 | 裏方部</title>
-<link rel="stylesheet" href="../assets/vendor/astryx/neutral-0.7.11.css"><link rel="stylesheet" href="../assets/astryx-ui.css?v=2"><link rel="stylesheet" href="../assets/account-header.css?v=lmc-dialog-1"><link rel="stylesheet" href="shipping.css?v=1"><script type="module" src="shipping.js?v=1"></script></head>
-<body><header><a href="/">裏方部 アプリ</a><strong>出荷管理</strong><urakata-account></urakata-account></header>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/vendor/astryx/neutral-0.7.11.css"><link rel="stylesheet" href="../assets/astryx-ui.css?v=2"><link rel="stylesheet" href="../assets/account-header.css?v=lmc-dialog-1"><link rel="stylesheet" href="shipping.css?v=workspace-2"><script type="module" src="shipping.js?v=workspace-2"></script></head>
+<body><header class="app-header"><a href="/" class="brand"><img src="../assets/urakata_logo.svg" alt="" width="28" height="28">裏方部 アプリ</a><span class="header-divider"></span><strong>出荷管理</strong><urakata-account></urakata-account></header>
 <section id="auth-panel"><p id="auth-status" role="status">ログインを確認しています。</p><button id="login-receipt" disabled>裏方アカウントでログイン</button><button id="retry-session" hidden>再試行</button></section>
 <main id="workspace" hidden>
-<nav><button id="new-shipment">新規出荷</button><button id="reload-list">一覧を更新</button><input id="search" type="search" placeholder="出荷名・宛名・追跡番号を検索" aria-label="出荷を検索"></nav>
+<div class="workspace-heading"><div><p class="breadcrumb">アプリ / 出荷管理</p><h1>出荷管理</h1></div><button id="new-shipment" class="primary">＋ 新規出荷</button></div>
+<div class="layout">
+<aside class="shipment-sidebar"><div class="section-heading"><h2>出荷一覧</h2><button id="reload-list" class="icon-button" aria-label="一覧を更新" title="一覧を更新">↻</button></div>
+<div class="search-field"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg><input id="search" type="search" placeholder="出荷名・宛名を検索" aria-label="出荷を検索"></div>
+<div id="shipments"></div></aside>
+<section class="editor-column">
+<div class="editor-heading"><div><p class="eyebrow" id="editor-kind">新規出荷</p><h2 id="editor-title">出荷情報</h2></div><button id="save" class="primary" type="submit" form="shipment-form">保存</button></div>
 <p id="status" role="status"></p>
-<div class="layout"><aside><h2>出荷一覧</h2><div id="shipments"></div></aside>
-<section><form id="shipment-form"><h1>出荷情報</h1>
+<form id="shipment-form">
+<section class="form-section"><div class="section-heading"><h2>基本情報</h2><span class="section-index">01</span></div>
 <label>出荷名<input id="title" maxlength="100" required></label>
 <div class="pair"><label>出荷日<input id="date" type="date"></label><label>状況<select id="shipment-status"><option value="preparing">準備中</option><option value="ready">梱包済み</option><option value="shipped">出荷済み</option><option value="delivered">配達済み</option></select></label></div>
-<h2>お届け先</h2><label>宛名<input id="recipient" maxlength="120" required placeholder="会社名・部署・氏名（様・御中を含む）"></label>
+</section><section class="form-section"><div class="section-heading"><h2>お届け先</h2><span class="section-index">02</span></div><label>宛名<input id="recipient" maxlength="120" required placeholder="会社名・部署・氏名（様・御中を含む）"></label>
 <div class="pair"><label>郵便番号<input id="postal" maxlength="12" inputmode="numeric"></label><label>電話番号<input id="phone" maxlength="30" type="tel"></label></div>
 <label>住所<textarea id="address" maxlength="400" rows="3" required></textarea></label>
 <details><summary>差出人</summary><label>名称・電話番号<input id="sender" maxlength="200"></label><label>住所<textarea id="senderAddress" maxlength="400"></textarea></label></details>
-<label>追跡番号<input id="tracking" maxlength="100"></label><label>備考<textarea id="note" maxlength="500"></textarea></label>
-<h2>内容物</h2><p>箱番号で荷物を分け、梱包したものにチェックを付けます。</p><div id="items"></div><button id="add-item" type="button">内容物を追加</button>
-<div class="actions"><button id="save" type="submit">サーバーに保存</button></div></form>
-<section class="printing"><h2>ラベル・内容物リスト</h2>
+</section><section class="form-section"><div class="section-heading"><h2>配送情報</h2><span class="section-index">03</span></div><label>追跡番号<input id="tracking" maxlength="100"></label><label>備考<textarea id="note" maxlength="500"></textarea></label>
+</section><section class="form-section contents-section"><div class="section-heading"><h2>内容物</h2><span class="section-index">04</span></div><p>箱番号で荷物を分け、梱包したものにチェックを付けます。</p><div id="items"></div><button id="add-item" type="button">内容物を追加</button>
+</section></form></section>
+<section class="printing"><div class="section-heading"><h2>印刷</h2><svg class="print-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6z"/></svg></div><p class="printing-subtitle">宛名ラベル・内容物リスト</p>
 <label>ラベル用紙<select id="paper"><option value="80322">小 A-one 80322（40面）</option><option value="28387">標準 A-one 28387（10面）</option></select></label>
 <label>ラベルの内容<select id="label-kind"><option value="address">宛名</option><option value="contents">箱別の内容物</option></select></label>
 <div class="pair"><label>印刷開始位置<select id="start-cell"></select></label><label>印刷する箱<select id="print-box"></select></label></div>
-<div class="pair"><label>横位置の補正（mm）<input id="offset-x" type="number" min="-10" max="10" step=".1" value="0"></label><label>縦位置の補正（mm）<input id="offset-y" type="number" min="-10" max="10" step=".1" value="0"></label></div>
+<details class="print-adjust"><summary>印刷位置の微調整</summary><div class="pair"><label>横位置の補正（mm）<input id="offset-x" type="number" min="-10" max="10" step=".1" value="0"></label><label>縦位置の補正（mm）<input id="offset-y" type="number" min="-10" max="10" step=".1" value="0"></label></div></details>
 <p class="hint">A4縦・倍率100%・余白なし・ヘッダーとフッターなしで印刷してください。最初に普通紙で位置を確認できます。28387はレーザープリンター用です。</p>
-<div class="actions"><button id="preview-labels">ラベルをプレビュー</button><button id="preview-list">内容物リストをプレビュー</button></div>
-</section></section></div>
+<div class="actions"><button id="preview-labels">ラベルを確認</button><button id="preview-list">内容物リストを確認</button></div>
+</section></div>
 <dialog id="print-dialog"><div class="actions"><button id="print">印刷・PDF保存</button><button id="close-print">閉じる</button></div><p id="print-warning" role="status"></p><div id="print-preview"></div></dialog>
 </main><div id="print-area"></div></body></html>
