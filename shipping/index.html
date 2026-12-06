@@ -2,11 +2,12 @@
 <html lang="ja" data-astryx-theme="neutral" data-theme="light" class="official-ui">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>機材リスト | 裏方部</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/vendor/astryx/neutral-0.7.11.css"><link rel="stylesheet" href="../assets/astryx-ui.css?v=2"><link rel="stylesheet" href="../assets/account-header.css?v=lmc-dialog-1"><link rel="stylesheet" href="shipping.css?v=box-sidebar-1"><script type="module" src="shipping.js?v=box-sidebar-1"></script></head>
+<link rel="stylesheet" href="../assets/vendor/astryx/neutral-0.7.11.css"><link rel="stylesheet" href="../assets/astryx-ui.css?v=2"><link rel="stylesheet" href="../assets/account-header.css?v=lmc-dialog-1"><link rel="stylesheet" href="shipping.css?v=desktop-menus-1"><script type="module" src="shipping.js?v=desktop-menus-1"></script></head>
 <body><header class="app-header"><a href="/" class="brand"><img src="../assets/urakata_logo.svg" alt="" width="28" height="28">裏方部 アプリ</a><span class="header-divider"></span><strong>機材リスト</strong><urakata-account></urakata-account></header>
 <section id="auth-panel"><p id="auth-status" role="status">ログインを確認しています。</p><button id="login-receipt" disabled>裏方アカウントでログイン</button><button id="retry-session" hidden>再試行</button></section>
 <main id="workspace" hidden>
-<div class="workspace-heading"><div><p class="breadcrumb">アプリ / 機材リスト</p><h1>機材リスト</h1></div><div class="actions"><button id="toggle-saved" class="secondary" aria-expanded="false">保存したリスト</button><button id="new-contents" class="primary">＋ 新しいリスト</button><button id="new-shipment" hidden>新規出荷</button></div></div>
+<nav id="app-menubar" role="menubar" aria-label="機材リストのメニュー"></nav>
+<div class="workspace-heading"><div><p class="breadcrumb">アプリ / 機材リスト</p><h1>機材リスト</h1></div><div class="actions legacy-file-actions"><button id="toggle-saved" class="secondary" aria-expanded="false">保存したリスト</button><button id="new-contents" class="primary">＋ 新しいリスト</button><button id="new-shipment" hidden>新規出荷</button></div></div>
 <div class="layout">
 <aside class="shipment-sidebar"><div class="section-heading"><h2>保存したリスト</h2><button id="reload-list" class="icon-button" aria-label="一覧を更新" title="一覧を更新">↻</button></div>
 <div class="search-field"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg><input id="search" type="search" placeholder="出荷名・宛名を検索" aria-label="出荷を検索"></div>

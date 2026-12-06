@@ -252,6 +252,104 @@ el('print').onclick=()=>{
  // An open modal is promoted above the printable page in some browsers.
  el('print-dialog').close();window.print();
 };
+const menubar=el('app-menubar');
+const menuActions=[
+ ['ファイル',[
+  ['新規リスト',()=>el('new-contents').click(),''],
+  ['保存したリストを開く…',async()=>{
+   el('workspace').classList.add('saved-open');el('toggle-saved').setAttribute('aria-expanded','true');
+   await reload();el('search').focus();
+  },''],
+  ['保存',()=>saveShipment(true),'⌘S'],
+  ['リストを複製',()=>replaceEditor(()=>{
+   const copy=read();copy.title=(copy.title||'機材リスト')+' のコピー';
+   openShipment(copy);baseline='';scheduleSave();
+  }),''],
+  ['出荷チェック用を印刷…',()=>el('print-check').click(),''],
+  ['同梱用を印刷…',()=>el('print-enclosed').click(),''],
+ ]],
+ ['編集',[
+  ['機材を追加',()=>{
+   el('add-item').click();el('items').lastElementChild?.querySelector('input[type=text]')?.focus();
+  },''],
+  ['箱を追加…',()=>{
+   el('workspace').classList.remove('hide-boxes');el('box-name').focus();
+  },''],
+  ['リスト名を変更…',()=>{el('title').focus();el('title').select();},''],
+ ]],
+ ['表示',[
+  ['保存したリスト',()=>el('toggle-saved').click(),'',()=>el('workspace').classList.contains('saved-open')],
+  ['箱の管理',()=>el('workspace').classList.toggle('hide-boxes'),'',()=>!el('workspace').classList.contains('hide-boxes')],
+  ['印刷パネル',()=>el('workspace').classList.toggle('hide-printing'),'',()=>!el('workspace').classList.contains('hide-printing')],
+ ]],
+];
+let currentMenu=null;
+function closeMenu(focus=false){
+ if(!currentMenu)return;
+ const {button,panel}=currentMenu;
+ panel.hidden=true;button.setAttribute('aria-expanded','false');currentMenu=null;
+ if(focus)button.focus();
+}
+const menuButtons=[];
+for(const [title,actions] of menuActions){
+ const container=document.createElement('div');container.className='desktop-menu';
+ const button=document.createElement('button');button.type='button';button.textContent=title;
+ button.setAttribute('role','menuitem');button.setAttribute('aria-haspopup','menu');button.setAttribute('aria-expanded','false');
+ const panel=document.createElement('div');panel.className='desktop-menu-panel';panel.hidden=true;
+ panel.id='menu-'+menuButtons.length;button.setAttribute('aria-controls',panel.id);
+ panel.setAttribute('role','menu');panel.setAttribute('aria-label',title);
+ const entries=actions.map(([label,action,shortcut,checked])=>{
+  const item=document.createElement('button');item.type='button';
+  item.setAttribute('role',checked?'menuitemcheckbox':'menuitem');
+  const check=document.createElement('span');check.className='menu-check';check.setAttribute('aria-hidden','true');
+  const name=document.createElement('span');name.textContent=label;
+  const key=document.createElement('span');key.className='menu-shortcut';key.textContent=shortcut;
+  item.append(check,name,key);
+  item.onclick=()=>{closeMenu();Promise.resolve(action()).catch(error=>status(error.message));};
+  panel.append(item);
+  return {item,checked,check};
+ });
+ function openMenu(focus=false){
+  closeMenu();
+  for(const {item,checked,check} of entries)if(checked){
+   item.setAttribute('aria-checked',String(checked()));check.textContent=checked()?'✓':'';
+  }
+  panel.hidden=false;button.setAttribute('aria-expanded','true');currentMenu={button,panel};
+  if(focus)entries[0].item.focus();
+ }
+ button.onclick=()=>currentMenu?.button===button?closeMenu():openMenu();
+ button.onpointerenter=()=>{if(currentMenu&&currentMenu.button!==button)openMenu();};
+ button.onkeydown=event=>{
+  if(['ArrowDown','ArrowUp'].includes(event.key)){event.preventDefault();openMenu(true);}
+ };
+ panel.onkeydown=event=>{
+  const index=entries.findIndex(entry=>entry.item===document.activeElement);
+  if(['ArrowDown','ArrowUp','Home','End'].includes(event.key)){
+   event.preventDefault();
+   const next=event.key==='Home'?0:event.key==='End'?entries.length-1:(index+(event.key==='ArrowDown'?1:-1)+entries.length)%entries.length;
+   entries[next].item.focus();
+  }
+ };
+ container.append(button,panel);menubar.append(container);
+ menuButtons.push({button,openMenu});
+}
+menubar.addEventListener('keydown',event=>{
+ if(event.key==='Escape'){event.preventDefault();closeMenu(true);}
+ if(event.key==='Tab')closeMenu();
+ if(['ArrowLeft','ArrowRight'].includes(event.key)){
+  event.preventDefault();
+  const current=menuButtons.findIndex(entry=>entry.button===currentMenu?.button||entry.button===document.activeElement);
+  const next=menuButtons[(current+(event.key==='ArrowRight'?1:-1)+menuButtons.length)%menuButtons.length];
+  next.button.focus();if(currentMenu)next.openMenu(true);
+ }
+});
+document.addEventListener('pointerdown',event=>{if(!menubar.contains(event.target))closeMenu();});
+window.addEventListener('blur',()=>closeMenu());
+document.addEventListener('keydown',event=>{
+ if(event.key==='Escape'&&currentMenu){event.preventDefault();closeMenu(true);return;}
+ if(!(event.metaKey||event.ctrlKey)||event.altKey||el('workspace').hidden||document.querySelector('dialog[open]'))return;
+ if(event.key.toLowerCase()==='s'){event.preventDefault();saveShipment(true);}
+});
 window.addEventListener('beforeunload',event=>{if(changed()){event.preventDefault();event.returnValue='';}});
 openShipment();
 setupSession(async()=>{el('workspace').hidden=false;openShipment();await reload();},changed);
