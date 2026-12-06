@@ -3,6 +3,7 @@ const {randomBytes,createHash,timingSafeEqual}=require('node:crypto');
 const receiptData=require('./receipt-data');
 const invoiceData=require('./invoice-data');
 const {pastInvoice,pastReceipt}=require('./past-invoice');
+const {handleShipping}=require('./shipping');
 const {draftData}=require('./draft-data');
 const APP='https://app.urakatabu.com',ACCOUNT='https://lmc-mobile.sorairosystem.com',REDIRECT=APP+'/recipt/',RP='app.urakatabu.com';
 const STAGE_HOST='https://urakata-stage-plan.web.app';
@@ -74,6 +75,11 @@ function createHandler({auth,db,Timestamp,webauthn,now=()=>Date.now()}){
     fail(404,'操作が見つかりません。');
    }
    if(origin===STAGE_HOST)fail(403,'裏方部アプリから操作してください。');
+   if(req.path.startsWith('/shipping/')){
+    if(origin!==APP)fail(403,'裏方部アプリから操作してください。');
+    if(await handleShipping({req,res,body,db,user,Timestamp,now,fail}))return;
+    fail(404,'操作が見つかりません。');
+   }
    const refs=credentials(user.uid);
    if(req.method==='GET'&&req.path==='/me'){const [keys,issuer,seal]=await Promise.all([refs.limit(10).get(),registeredIssuer(user.uid),sealRef(user.uid).get()]);res.json({profile:{id:user.uid,name:user.name,icon:user.icon,admin:user.admin},passkeys:keys.size,issuer,seal:seal.exists?{...seal.data(),updatedAt:seal.get('updatedAt').toMillis()}:null});return;}
    if(origin!==APP)fail(403,'裏方部アプリから操作してください。');

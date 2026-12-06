@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ja" data-astryx-theme="neutral" class="official-ui">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>出荷管理 | 裏方部</title>
+<link rel="stylesheet" href="../assets/vendor/astryx/neutral-0.7.11.css"><link rel="stylesheet" href="../assets/astryx-ui.css?v=2"><link rel="stylesheet" href="../assets/account-header.css?v=lmc-dialog-1"><link rel="stylesheet" href="shipping.css?v=1"><script type="module" src="shipping.js?v=1"></script></head>
+<body><header><a href="/">裏方部 アプリ</a><strong>出荷管理</strong><urakata-account></urakata-account></header>
+<section id="auth-panel"><p id="auth-status" role="status">ログインを確認しています。</p><button id="login-receipt" disabled>裏方アカウントでログイン</button><button id="retry-session" hidden>再試行</button></section>
+<main id="workspace" hidden>
+<nav><button id="new-shipment">新規出荷</button><button id="reload-list">一覧を更新</button><input id="search" type="search" placeholder="出荷名・宛名・追跡番号を検索" aria-label="出荷を検索"></nav>
+<p id="status" role="status"></p>
+<div class="layout"><aside><h2>出荷一覧</h2><div id="shipments"></div></aside>
+<section><form id="shipment-form"><h1>出荷情報</h1>
+<label>出荷名<input id="title" maxlength="100" required></label>
+<div class="pair"><label>出荷日<input id="date" type="date"></label><label>状況<select id="shipment-status"><option value="preparing">準備中</option><option value="ready">梱包済み</option><option value="shipped">出荷済み</option><option value="delivered">配達済み</option></select></label></div>
+<h2>お届け先</h2><label>宛名<input id="recipient" maxlength="120" required placeholder="会社名・部署・氏名（様・御中を含む）"></label>
+<div class="pair"><label>郵便番号<input id="postal" maxlength="12" inputmode="numeric"></label><label>電話番号<input id="phone" maxlength="30" type="tel"></label></div>
+<label>住所<textarea id="address" maxlength="400" rows="3" required></textarea></label>
+<details><summary>差出人</summary><label>名称・電話番号<input id="sender" maxlength="200"></label><label>住所<textarea id="senderAddress" maxlength="400"></textarea></label></details>
+<label>追跡番号<input id="tracking" maxlength="100"></label><label>備考<textarea id="note" maxlength="500"></textarea></label>
+<h2>内容物</h2><p>箱番号で荷物を分け、梱包したものにチェックを付けます。</p><div id="items"></div><button id="add-item" type="button">内容物を追加</button>
+<div class="actions"><button id="save" type="submit">サーバーに保存</button></div></form>
+<section class="printing"><h2>ラベル・内容物リスト</h2>
+<label>ラベル用紙<select id="paper"><option value="80322">小 A-one 80322（40面）</option><option value="28387">標準 A-one 28387（10面）</option></select></label>
+<label>ラベルの内容<select id="label-kind"><option value="address">宛名</option><option value="contents">箱別の内容物</option></select></label>
+<div class="pair"><label>印刷開始位置<select id="start-cell"></select></label><label>印刷する箱<select id="print-box"></select></label></div>
+<div class="pair"><label>横位置の補正（mm）<input id="offset-x" type="number" min="-10" max="10" step=".1" value="0"></label><label>縦位置の補正（mm）<input id="offset-y" type="number" min="-10" max="10" step=".1" value="0"></label></div>
+<p class="hint">A4縦・倍率100%・余白なし・ヘッダーとフッターなしで印刷してください。最初に普通紙で位置を確認できます。28387はレーザープリンター用です。</p>
+<div class="actions"><button id="preview-labels">ラベルをプレビュー</button><button id="preview-list">内容物リストをプレビュー</button></div>
+</section></section></div>
+<dialog id="print-dialog"><div class="actions"><button id="print">印刷・PDF保存</button><button id="close-print">閉じる</button></div><p id="print-warning" role="status"></p><div id="print-preview"></div></dialog>
+</main><div id="print-area"></div></body></html>

@@ -24,6 +24,12 @@
     "icon": "stage"
   },
   {
+    "id": "shipping",
+    "title": "出荷管理",
+    "description": "出荷情報・宛名ラベル・箱別の内容物リスト",
+    "icon": "receipt"
+  },
+  {
     "id": "lightingconsole",
     "title": "照明卓",
     "description": "CODE Mini 1000T Proのページ切替・Playback・MIDI設定",
