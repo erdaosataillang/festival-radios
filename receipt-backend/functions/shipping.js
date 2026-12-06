@@ -5,9 +5,11 @@ function validateShipment(value,fail){
   if(typeof v!=='string'||v.length>max||(required&&!v.trim()))fail(400,'出荷情報を確認してください。');
   return v.trim();
  };
- const data={};
+ const recordType=value?.recordType??'shipment';
+ if(!['shipment','contents'].includes(recordType))fail(400,'データの種類を確認してください。');
+ const data={recordType};
  for(const [key,max,required] of [['title',100,true],['recipient',120,true],['postal',12],['address',400,true],['phone',30],['sender',200],['senderAddress',400],['date',10],['tracking',100],['note',500]])
-  data[key]=text(key,max,required);
+  data[key]=text(key,max,required&&!(recordType==='contents'&&['recipient','address'].includes(key)));
  if(data.date&&!/^\d{4}-\d{2}-\d{2}$/.test(data.date))fail(400,'出荷日を確認してください。');
  if(!['preparing','ready','shipped','delivered'].includes(value.status))fail(400,'出荷状況を確認してください。');
  data.status=value.status;

@@ -114,3 +114,27 @@ dialog::backdrop { background:#20273566; }
 .sheet{position:relative;width:210mm;height:297mm;background:white;margin:15px auto}.label{position:absolute;overflow:hidden;padding:2.5mm;border:0.15mm dashed #ccc;font:9pt/1.3 sans-serif;white-space:pre-wrap;overflow-wrap:anywhere}.label.small{font-size:6.5pt;padding:2mm}.label strong{font-size:1.1em}.packing{background:#fff;width:190mm;padding:10mm;white-space:pre-wrap;overflow-wrap:anywhere}.packing table{width:100%;border-collapse:collapse;font-size:10pt}.packing th,.packing td{border:1px solid #999;padding:6px;text-align:left;white-space:pre-wrap}.packing tr{break-inside:avoid}.packing h1{font-size:18pt}#print-area{display:none}@media print{@page{size:A4 portrait;margin:0}body>*{display:none!important}#print-area{display:block!important}.sheet{margin:0;break-after:page}.sheet:last-child{break-after:auto}.label{border:0}.packing{margin:10mm;width:190mm;padding:0}.packing+.packing{break-before:page}html,body{background:white} }
 
 .official-ui main #search { padding-left:34px; }
+
+.official-ui .secondary { background:#fff; color:#303641; border:1px solid #d6dae1; border-radius:7px; padding:8px 14px; font-size:12px; }
+.contents-mode .shipment-only,.contents-mode .label-settings { display:none; }
+.contents-mode #preview-list { background:#303641; color:#fff; border-color:#303641; }
+.packing-heading { display:flex; justify-content:space-between; font-size:9pt; color:#636b77; border-bottom:1px solid #bcc1c9; padding-bottom:4mm; }
+.packing h1 { font-size:21pt; letter-spacing:.1em; margin:7mm 0 3mm; }
+.packing h2 { font-size:13pt; margin:0 0 5mm; }
+.packing p { font-size:10pt; line-height:1.7; }
+.packing-summary { color:#636b77; }
+.packing table th { background:#eff1f4; font-weight:600; }
+.packing table th:nth-child(1) { width:11mm; }
+.packing table th:nth-child(2) { width:10mm; }
+.packing table th:nth-child(4) { width:14mm; }
+.packing table td { vertical-align:top; }
+.packing thead { display:table-header-group; }
+@media print {
+ @page packing-list { size:A4 portrait; margin:12mm; }
+ .packing { page:packing-list; margin:0; width:auto; }
+ .packing table { table-layout:fixed; }
+}
+
+@media screen {
+ .packing { width:210mm; min-height:297mm; padding:12mm; }
+}

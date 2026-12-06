@@ -8,19 +8,25 @@ const papers={
 };
 let shipments=[],items=[],id=null,version=null,baseline='',saving=false;
 const status=message=>{el('status').textContent=message;};
-const read=()=>({...Object.fromEntries(fields.map(key=>[key,el(key).value])),status:el('shipment-status').value,items:items.map(item=>({...item}))});
+const read=()=>({...Object.fromEntries(fields.map(key=>[key,el(key).value])),recordType:el('record-type').value,status:el('shipment-status').value,items:items.map(item=>({...item}))});
 const changed=()=>JSON.stringify(read())!==baseline;
 function openShipment(record={}){
- id=record.id??null;version=record.version??null;
+ id=record.id??null;
+ const contents=record.recordType==='contents';
+ el('record-type').value=contents?'contents':'shipment';
+ el('workspace').classList.toggle('contents-mode',contents);
+ el('recipient').required=el('address').required=!contents;
+ el('title-caption').textContent=contents?'リスト名':'出荷名';
+ el('date-caption').textContent=contents?'作成日':'出荷日';version=record.version??null;
  for(const key of fields)el(key).value=record[key]??'';
  if(!record.date)el('date').value=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo'}).format(new Date());
  el('shipment-status').value=record.status??'preparing';
  items=(record.items??[{name:'',quantity:1,box:1,note:'',packed:false}]).map(item=>({...item}));
  renderItems();baseline=JSON.stringify(read());
- el('editor-kind').textContent=id?'保存済みの出荷':'新規出荷';
- el('editor-title').textContent=record.title||'出荷情報';
+ el('editor-kind').textContent=contents?(id?'保存済みの内容物リスト':'新規内容物リスト'):id?'保存済みの出荷':'新規出荷';
+ el('editor-title').textContent=record.title||(contents?'内容物リスト':'出荷情報');
  renderList();
- status(id?'保存した出荷を開きました。':'新しい出荷です。');
+ status(id?'保存したデータを開きました。':contents?'品名・数量・箱番号を入力してください。':'新しい出荷です。');
 }
 async function replaceEditor(action){
  if(saving)return;
@@ -60,7 +66,7 @@ function renderList(){
   const button=document.createElement('button');button.className='shipment';
   button.setAttribute('aria-current',String(record.id===id));
   const title=document.createElement('strong');title.textContent=record.title;
-  const detail=document.createElement('small');detail.textContent=record.recipient;
+  const detail=document.createElement('small');detail.textContent=record.recordType==='contents'?'内容物リスト':record.recipient;
   const meta=document.createElement('span');meta.className='shipment-meta';
   const date=document.createElement('small');date.textContent=record.date||'日付未設定';
   const badge=document.createElement('span');badge.className='state-badge '+record.status;badge.textContent=statuses[record.status];meta.append(date,badge);
@@ -81,12 +87,13 @@ el('shipment-form').onsubmit=async event=>{
  try{
   const saved=await api('/shipping/shipments'+(id?'/'+id:''),{shipment,version});
   id=saved.id;version=saved.version;baseline=snapshot;
-  el('editor-kind').textContent='保存済みの出荷';el('editor-title').textContent=shipment.title;
+  el('editor-kind').textContent=shipment.recordType==='contents'?'保存済みの内容物リスト':'保存済みの出荷';el('editor-title').textContent=shipment.title;
   status(changed()?'保存しました。保存後の変更があります。':'出荷情報を保存しました。');
   await reload();
  }catch(error){status(error.message);}
  finally{saving=false;el('save').disabled=false;}
 };
+el('new-contents').onclick=()=>replaceEditor(()=>openShipment({recordType:'contents'}));
 el('new-shipment').onclick=()=>replaceEditor(()=>openShipment());
 el('reload-list').onclick=reload;el('search').oninput=renderList;
 el('add-item').onclick=()=>{
@@ -143,17 +150,24 @@ el('preview-labels').onclick=()=>{
 };
 el('preview-list').onclick=()=>{
  if(!validPrint())return;
- const shipment=read(),pages=[];
- for(const box of selectedBoxes()){
+ const shipment=read(),boxes=selectedBoxes(),pages=[];
+ const groups=el('list-layout').value==='boxes'?boxes.map(box=>[box]):[boxes];
+ for(const group of groups){
+  const entries=items.filter(item=>group.includes(item.box));
   const page=node('section',undefined,'packing');
-  page.append(node('h1','内容物リスト'),node('h2',shipment.title+' / 箱 '+box),node('p',[shipment.date,shipment.recipient,shipment.postal,shipment.address,shipment.phone].filter(Boolean).join('\n')));
+  const heading=node('div',undefined,'packing-heading');
+  heading.append(node('div','裏方部'),node('div',shipment.date));
+  page.append(heading,node('h1','内容物リスト'),node('h2',shipment.title+(groups.length>1?' / 箱 '+group[0]:'')));
+  if(shipment.recipient)page.append(node('p',shipment.recipient+'\n'+shipment.address));
+  const summary=node('p',group.length+'箱 / '+entries.length+'品目 / 合計 '+entries.reduce((total,item)=>total+item.quantity,0)+'点','packing-summary');
+  page.append(summary);
   const table=node('table'),head=node('tr');
-  for(const name of ['梱包','品名','数量','備考'])head.append(node('th',name));
+  for(const name of ['確認','箱','品名','数量','備考'])head.append(node('th',name));
   const thead=node('thead');thead.append(head);table.append(thead);
   const tbody=node('tbody');
-  for(const item of items.filter(item=>item.box===box)){
+  for(const item of entries){
    const row=node('tr');
-   for(const value of [item.packed?'✓':'□',item.name,String(item.quantity),item.note])row.append(node('td',value));
+   for(const value of [item.packed?'✓':'□',String(item.box),item.name,String(item.quantity),item.note])row.append(node('td',value));
    tbody.append(row);
   }
   table.append(tbody);page.append(table);
