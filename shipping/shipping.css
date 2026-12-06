@@ -220,3 +220,32 @@ dialog::backdrop { background:#20273566; }
 .official-ui main .equipment-row select { margin:0; min-height:40px; font-size:11px; padding:7px 5px; }
 .packing.check-list table th:nth-child(3) { width:26mm; }
 .packing.enclosed-list table th:nth-child(2) { width:26mm; }
+
+.side-panels { position:sticky; top:20px; display:grid; gap:16px; min-width:0; }
+.box-panel { padding:20px; background:#fff; border:1px solid var(--line); border-radius:10px; }
+.side-panels .printing { position:static; }
+.box-panel .box-create { gap:6px; }
+.box-panel .box-create input { width:100%; min-width:0; }
+.box-panel #box-list .box-create { padding-bottom:8px; border-bottom:1px solid #eef0f3; }
+.official-ui main button:not(.shipment):not(.icon-button) {
+ font-family:inherit; font-size:12px; font-weight:500; min-height:36px;
+ border:1px solid var(--color-border-emphasized,#d4d4d4);
+ border-radius:var(--radius-element,8px); background:var(--color-background-card,#fff);
+ color:var(--color-text-primary,#222); padding:8px 12px;
+ transition:background-color 125ms,border-color 125ms;
+}
+.official-ui main button:not(.shipment):not(.icon-button):hover:not(:disabled) { background:var(--color-background-muted,#f1f1f1); border-color:#a6aab2; }
+.official-ui main button.primary { background:#272b34; border-color:#272b34; color:#fff; }
+.official-ui main button.primary:hover:not(:disabled) { background:#3b414d; }
+.official-ui main .equipment-row button { padding:3px; min-height:30px; border-color:transparent; background:transparent; }
+.official-ui main .list-print-actions button { text-align:left; }
+.official-ui main #add-box { background:#272b34; color:#fff; border-color:#272b34; }
+.official-ui main button:disabled { opacity:.4; }
+@media(max-width:1100px) { .side-panels { position:sticky; } }
+@media(max-width:760px) {
+ .side-panels { position:static; width:100%; }
+ .box-panel { padding:18px; }
+}
+.equipment-table th:last-child { width:38px; }
+.official-ui main .equipment-row button { width:24px; min-width:0; max-width:24px; padding:0; }
+.official-ui main :is(#save,#new-contents) { background:#272b34; color:#fff; border-color:#272b34; }

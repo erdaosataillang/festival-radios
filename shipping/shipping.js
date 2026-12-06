@@ -44,7 +44,7 @@ const boxName=id=>boxes.find(box=>box.id===id)?.name??'箱 '+id;
 function renderBoxes(){
  el('box-list').replaceChildren(...boxes.map(box=>{
   const row=document.createElement('div');row.className='box-create';
-  const input=document.createElement('input');input.value=box.name;input.maxLength=60;input.required=true;
+  const input=document.createElement('input');input.value=box.name;input.maxLength=60;input.required=true;input.setAttribute('form','shipment-form');
   input.setAttribute('aria-label','箱の名前 '+box.id);
   input.oninput=()=>{box.name=input.value;updateBoxes();scheduleSave();};
   input.onchange=()=>renderItems();
