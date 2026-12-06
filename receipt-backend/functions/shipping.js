@@ -14,11 +14,18 @@ function validateShipment(value,fail){
  if(!['preparing','ready','shipped','delivered'].includes(value.status))fail(400,'出荷状況を確認してください。');
  data.status=value.status;
  if(!Array.isArray(value.items)||!value.items.length||value.items.length>100)fail(400,'内容物を1〜100行で登録してください。');
+ const boxes=value.boxes??[...new Set(value.items.map(item=>item?.box))].map(id=>({id,name:'箱 '+id}));
+ if(!Array.isArray(boxes)||!boxes.length||boxes.length>100)fail(400,'箱は1〜100個で登録してください。');
+ const boxIds=new Set();
+ data.boxes=boxes.map(box=>{
+  if(!box||!Number.isInteger(box.id)||box.id<1||box.id>100||boxIds.has(box.id)||typeof box.name!=='string'||!box.name.trim()||box.name.length>60)fail(400,'箱の名前を確認してください。');
+  boxIds.add(box.id);return {id:box.id,name:box.name.trim()};
+ });
  data.items=value.items.map(item=>{
   if(!item||typeof item.name!=='string'||!item.name.trim()||item.name.length>100||
    typeof item.note!=='string'||item.note.length>200||
    !Number.isInteger(item.quantity)||item.quantity<1||item.quantity>99999||
-   !Number.isInteger(item.box)||item.box<1||item.box>100)fail(400,'内容物の名前・数量・箱番号を確認してください。');
+   !Number.isInteger(item.box)||!boxIds.has(item.box))fail(400,'内容物の名前・数量・箱番号を確認してください。');
   return {name:item.name.trim(),quantity:item.quantity,box:item.box,note:item.note.trim(),packed:item.packed===true};
  });
  return data;
