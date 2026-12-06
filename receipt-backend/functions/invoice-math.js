@@ -1,5 +1,5 @@
 (function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory();else root.invoiceMath=factory()})(globalThis,function(){
- function calculate(items,taxRate,discount=0){
+ function calculate(items,taxRate,discount=0,totalDiscount=0){
   if(!Array.isArray(items)||!items.length||items.length>25)throw Error('明細は1〜25行で入力してください。');
   if(![0,8,10].includes(Number(taxRate)))throw Error('税率を確認してください。');
   let subtotal=0n;
@@ -14,7 +14,9 @@
   if(!Number.isSafeInteger(discount)||discount<0||BigInt(discount)>subtotal)throw Error('割引は税抜小計以下の整数で入力してください。');
   const taxable=subtotal-BigInt(discount);
   const tax=taxable*BigInt(Number(taxRate))/100n,total=taxable+tax;if(total>999999999999n)throw Error('請求額が上限を超えています。');
-  return {...(discount?{discount}:{}),items:lines,subtotal:Number(subtotal),tax:Number(tax),total:Number(total),taxRate:Number(taxRate)};
+  totalDiscount=Number(totalDiscount);
+  if(!Number.isSafeInteger(totalDiscount)||totalDiscount<0||BigInt(totalDiscount)>total)throw Error('税込割引を確認してください。');
+  return {...(totalDiscount?{totalDiscount}:{}),...(discount?{discount}:{}),items:lines,subtotal:Number(subtotal),tax:Number(tax),total:Number(total)-totalDiscount,taxRate:Number(taxRate)};
  }
  return {calculate};
 });

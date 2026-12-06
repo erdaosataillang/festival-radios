@@ -7,7 +7,7 @@ function invoice(value,registered,version,{draft=false}={}){
  if(!registered)fail(409,'先に発行者情報を登録してください。');if(version!==registered.version)fail(409,'発行者情報が更新されています。画面を再読み込みしてください。');
  if(!registered.bank?.name||!registered.bank?.number||!registered.bank?.holder)fail(409,'先に振込先を登録してください。');
  if(!value||!Array.isArray(value.items)||value.items.some(x=>!x||typeof x.name!=='string'||!x.name.trim()||x.name.length>80))fail(400,'明細の項目名を入力してください。');
- let totals;try{totals=math.calculate(value.items,value.taxRate,value.discount??0)}catch(error){fail(400,error.message)}
+ let totals;try{totals=math.calculate(value.items,value.taxRate,value.discount??0,value.totalDiscount??0)}catch(error){fail(400,error.message)}
  if(totals.total<1)fail(400,'請求金額を入力してください。');
  if(!['御中','様'].includes(value.honorific)||!['hide','generated'].includes(value.seal)||!['round','square'].includes(value.sealShape)||!['mincho','gothic'].includes(value.sealFont)||!['unsigned','signed'].includes(value.signatureMode))fail(400,'設定を確認してください。');
  const sealName=text(value.sealName??'',8);if(value.seal==='generated'&&!sealName)fail(400,'印鑑の文字を入力してください。');

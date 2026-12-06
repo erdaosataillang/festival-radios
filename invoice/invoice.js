@@ -1,6 +1,6 @@
 const el=id=>document.getElementById(id);
 const documentTitles={invoice:'請求書',invoiceEstimate:'請求書兼見積書',estimate:'見積書'};
-const fields=['documentVariant','recipient','honorific','date','number','subject','deliveryDate','dueDate','note','issuer','address','phone','discount','taxRate','seal','sealName','sealShape','sealFont','signatureMode'];
+const fields=['documentVariant','recipient','honorific','date','number','subject','deliveryDate','dueDate','note','issuer','address','phone','discount','totalDiscount','taxRate','seal','sealName','sealShape','sealFont','signatureMode'];
 let items=[{name:'',quantity:'1',unitPrice:'0'}],records=[],activeView='input';
 const scrolls={};
 let draftId=null;
@@ -8,7 +8,7 @@ const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo'}).format(new 
 el('date').value=today;el('deliveryDate').value=today;const [year,month]=today.split('-').map(Number);el('dueDate').value=new Date(Date.UTC(year,month,0)).toISOString().slice(0,10);
 function data(){return {...Object.fromEntries(fields.map(id=>[id,el(id).value])),items:items.map(item=>({...item})),bank:window.receiptSession?.issuer?.bank||null,documentType:'invoice'};}
 function amount(value){return Number(value).toLocaleString('ja-JP')}
-function totals(){return invoiceMath.calculate(items,Number(el('taxRate').value),Number(el('discount').value))}
+function totals(){return invoiceMath.calculate(items,Number(el('taxRate').value),Number(el('discount').value),Number(el('totalDiscount').value))}
 function renderItems(){
  const root=el('items');root.replaceChildren();items.forEach((item,index)=>{
   const card=document.createElement('div');card.className='item-card';
@@ -21,8 +21,8 @@ function renderItems(){
 function svgElement(tag,attributes={},text){const n=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [key,value] of Object.entries(attributes))n.setAttribute(key,value);if(text!==undefined)n.textContent=text;return n;}
 let issuedSnapshot;
 function render(){
- const d=issuedSnapshot||data(),title=documentTitles[d.documentVariant]||documentTitles.invoice,estimate=d.documentVariant==='estimate',svg=document.querySelector('.receipt-svg');svg.replaceChildren();let calc;try{calc=invoiceMath.calculate(d.items,Number(d.taxRate),Number(d.discount??0))}catch(error){el('totals').replaceChildren();const p=document.createElement('p');p.className='error';p.textContent=d.items.some(item=>item.quantity===''||item.unitPrice==='')?'明細は入力途中です。このまま下書き保存できます。':error.message;el('totals').append(p);calc={items:[],subtotal:0,tax:0,total:0}}
- if(calc.items.length){const summary=el('totals');summary.replaceChildren();for(const [label,value] of [['小計',calc.subtotal],...(calc.discount?[['割引',-calc.discount]]:[]),['消費税',calc.tax],['税込合計',calc.total]]){const row=document.createElement('div'),a=document.createElement('span'),b=document.createElement('span');a.textContent=label;b.textContent='¥'+amount(value);row.append(a,b);summary.append(row)}}
+ const d=issuedSnapshot||data(),title=documentTitles[d.documentVariant]||documentTitles.invoice,estimate=d.documentVariant==='estimate',svg=document.querySelector('.receipt-svg');svg.replaceChildren();let calc;try{calc=invoiceMath.calculate(d.items,Number(d.taxRate),Number(d.discount??0),Number(d.totalDiscount??0))}catch(error){el('totals').replaceChildren();const p=document.createElement('p');p.className='error';p.textContent=d.items.some(item=>item.quantity===''||item.unitPrice==='')?'明細は入力途中です。このまま下書き保存できます。':error.message;el('totals').append(p);calc={items:[],subtotal:0,tax:0,total:0}}
+ if(calc.items.length){const summary=el('totals');summary.replaceChildren();for(const [label,value] of [['小計',calc.subtotal],...(calc.discount?[['割引',-calc.discount]]:[]),['消費税',calc.tax],...(calc.totalDiscount?[['税込調整割引',-calc.totalDiscount]]:[]),['税込合計',calc.total]]){const row=document.createElement('div'),a=document.createElement('span'),b=document.createElement('span');a.textContent=label;b.textContent='¥'+amount(value);row.append(a,b);summary.append(row)}}
  const line=(x,y,x2,y2,width=.5,color='#000')=>svg.append(svgElement('line',{x1:x,y1:y,x2,y2,stroke:color,'stroke-width':width}));
  const rect=(x,y,width,height,fill='none',stroke='none',strokeWidth=.5)=>svg.append(svgElement('rect',{x,y,width,height,fill,stroke,'stroke-width':strokeWidth}));
  const fit=[];
@@ -58,6 +58,7 @@ function render(){
  for(let i=0;i<25;i++){const y=top+14+i*rowHeight;if(i%2===0)rect(94,y,406,rowHeight,'#ececec');const item=calc.items[i];if(item){text(String(i+1),97,y+9,7,33);text(item.name,137,y+9,7,137);text(item.quantity,307,y+9,7,28,'end');text(amount(item.unitPrice),347,y+9,7,34,'end');text(amount(item.amount),496,y+9,7,140,'end')}else text('0',496,y+9,7,140,'end')}
  const bottom=top+14+25*rowHeight;for(const col of x.slice(1,-1))line(col,top+14,col,bottom,.35,'#aaa');line(94,bottom,500,bottom,2);
  if(calc.discount)text('割引 −'+amount(calc.discount)+'円（税抜）',97,bottom+11,8,210);
+ if(calc.totalDiscount)text('税込調整割引 −'+amount(calc.totalDiscount)+'円',97,bottom+24,8,210);
  text('小計',315,bottom+11,8);text(amount(calc.subtotal),498,bottom+11,8,145,'end');rect(313,bottom+14,187,12,'#ececec');text('消費税',315,bottom+23,8);text(amount(calc.tax),498,bottom+23,8,145,'end');text('税込合計',315,bottom+37,8);text('¥'+amount(calc.total),498,bottom+37,8,145,'end');line(94,bottom+42,500,bottom+42,1);
  text('振込先',97,bottom+52,8,400,'start',700);const bank=d.bank||{};text(bank.name?(bank.name+'（'+(bank.type||'普通')+'）'):'',97,bottom+65,8,397,'start',600);text([bank.branch,bank.number].filter(Boolean).join('　'),97,bottom+77,8,397);text(bank.holder||'',97,bottom+89,8,397);line(94,738,500,738,.5);wrap(d.note,97,746,400,5.5,6);line(94,789,500,789,2);
  svg.append(svgElement('g',{id:'receipt-seal'}));updateSealPreview(d);
@@ -126,12 +127,14 @@ function renderHistory(){
  }
 }
 function openRecord(record){
+ autosave.reset();
  issuedSnapshot=undefined;
  fields.forEach(id=>el(id).value=record.data[id]??({documentVariant:'invoice',taxRate:'10',seal:'hide',sealShape:'round',sealFont:'mincho',signatureMode:'unsigned'}[id]||''));
  items=record.data.items.map(item=>({name:item.name,quantity:String(item.quantity),unitPrice:String(item.unitPrice)}));
- draftId=record.kind==='draft'?record.id:null;el('number').value='';renderItems();window.receiptSession.applyIssuer();showView('input');render();status(record.kind==='issued'?'内容を複製しました。元の記録は変更されません。':'下書きを読み込みました。');
+ draftId=record.kind==='draft'?record.id:null;el('number').value='';renderItems();window.receiptSession.applyIssuer();showView('input');render();autosave.reset(record.kind==='draft');status(record.kind==='issued'?'内容を複製しました。元の記録は変更されません。':'下書きを読み込みました。');
 }
 function newDocument(){
+ autosave.reset();
  draftId=null;issuedSnapshot=undefined;el('form').reset();
  const date=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo'}).format(new Date());
  el('date').value=date;el('deliveryDate').value=date;
@@ -139,7 +142,18 @@ function newDocument(){
  el('number').value='';items=[{name:'',quantity:'1',unitPrice:'0'}];renderItems();window.receiptSession.applyIssuer();showView('input');render();status('新しい請求書を作成します。');el('recipient').focus();
 }
 window.documentEditor={newDocument,openDraft:record=>openRecord(record)};
-async function saveDraft(){if(!window.receiptSession?.profile)return false;[el('save'),el('save-preview')].forEach(b=>b.disabled=true);status('サーバーに保存中…');try{const saved=await window.receiptSession.saveDraft(data(),draftId);draftId=saved.id;status('サーバーに下書きを保存しました。');try{await window.receiptSession.refreshHistory()}catch{el('cloud-history-status').textContent='保存済みです。再読み込みしてください。'}return true}catch(error){status(error.message);el('pdf-status').textContent=error.message;return false}finally{[el('save'),el('save-preview')].forEach(b=>b.disabled=false)}}
+const autosave=documentAutosave({read:data,getId:()=>draftId,setId:id=>{draftId=id;},status});
+async function saveDraft(){const ok=await autosave.save();if(ok)try{await window.receiptSession.refreshHistory();}catch{}return ok;}
+el('apply-target-total').onclick=()=>{
+ try{
+  const target=Number(el('target-total').value);
+  const base=invoiceMath.calculate(items,Number(el('taxRate').value),Number(el('discount').value)).total;
+  if(!Number.isSafeInteger(target)||target<1||target>base)throw Error('目標金額は割引前の税込合計以下の整数で入力してください。');
+  el('totalDiscount').value=base-target;
+  render();autosave.schedule();el('target-total-status').textContent='税込合計を¥'+amount(target)+'に設定しました。';
+ }catch(error){el('target-total-status').textContent=error.message;}
+};
+
 async function issue(){if(!valid())return;showView('preview');render();const b=el('print-preview'),link=el('pdf-download');if(b.disabled)return;let snapshot=JSON.stringify(data());if(link.dataset.signature===snapshot&&link.href.startsWith('blob:')){const a=document.createElement('a');a.href=link.href;a.target='_blank';a.rel='noopener';a.click();return}b.disabled=true;b.textContent='PDF作成中…';link.hidden=true;try{el('number').value=await window.receiptSession.nextInvoiceNumber();snapshot=JSON.stringify(data());render();const blob=await createReceiptPdf(document.querySelector('.receipt-svg'));b.textContent='本人確認中…';await window.receiptSession.authorizeIssue(blob,JSON.parse(snapshot));if(snapshot!==JSON.stringify(data()))throw Error('内容が変わりました。再度確認してください。');if(link.href.startsWith('blob:'))URL.revokeObjectURL(link.href);link.href=URL.createObjectURL(blob);link.download=(documentTitles[JSON.parse(snapshot).documentVariant]||documentTitles.invoice)+'_'+el('number').value.replace(/[\\/:*?"<>|]/g,'_')+'.pdf';link.dataset.signature=snapshot;link.hidden=false;el('pdf-status').textContent='発行しました。PDFを開いて印刷、または保存してください。'}catch(error){el('number').value='';render();el('pdf-status').textContent=error.message||'発行できませんでした。'}finally{b.disabled=false;b.textContent=link.dataset.signature===snapshot&&!link.hidden?'PDFを開く':'本人確認して発行'}}
 el('form').oninput=()=>{render();status('')};el('form').onsubmit=e=>{e.preventDefault();issue()};
 el('add-item').onclick=()=>{if(items.length<25){items.push({name:'',quantity:'1',unitPrice:'0'});renderItems();render();el('item-'+(items.length-1)+'-name').focus()}};
