@@ -317,8 +317,7 @@ test('図面の共有リンクは閲覧・編集を分け、所有者が無効�
 
 test('出荷情報を本人だけが保存でき、更新競合を防ぐ',async()=>{
  const claims={uid:'user1',line:true,registered:true,auth_time:1000},s=setup({claims});
- const shipment={title:'機材出荷',recipient:'テスト様',postal:'100-0001',address:'東京都
-千代田区',phone:'',sender:'裏方部',senderAddress:'',date:'2026-12-06',tracking:'',note:'',status:'preparing',items:[{name:'マイク',quantity:2,box:1,note:'ケーブル付',packed:true}]};
+ const shipment={title:'機材出荷',recipient:'テスト様',postal:'100-0001',address:'東京都 千代田区',phone:'',sender:'裏方部',senderAddress:'',date:'2026-12-06',tracking:'',note:'',status:'preparing',items:[{name:'マイク',quantity:2,box:1,note:'ケーブル付',packed:true}]};
  const id='h'.repeat(20),path='/shipping/shipments/'+id;
  s.rows.set('shippingUsers/user1/shipments/'+id,{...shipment,version:1,updatedAt:{toMillis:()=>1000}});
  assert.equal((await s.call(path,{shipment,version:1})).body.version,2);
