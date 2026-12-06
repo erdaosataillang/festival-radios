@@ -25,8 +25,8 @@
   },
   {
     "id": "shipping",
-    "title": "出荷管理",
-    "description": "出荷情報・宛名ラベル・箱別の内容物リスト",
+    "title": "機材リスト",
+    "description": "機材の一覧作成・出荷チェック・同梱リスト・ラベル印刷",
     "icon": "receipt"
   },
   {

@@ -10,7 +10,7 @@ let shipments=[],items=[],id=null,version=null,baseline='',saving=false;
 const status=message=>{el('status').textContent=message;};
 const read=()=>({...Object.fromEntries(fields.map(key=>[key,el(key).value])),recordType:el('record-type').value,status:el('shipment-status').value,items:items.map(item=>({...item}))});
 const changed=()=>JSON.stringify(read())!==baseline;
-function openShipment(record={}){
+function openShipment(record={recordType:'contents'}){
  id=record.id??null;
  const contents=record.recordType==='contents';
  el('record-type').value=contents?'contents':'shipment';
@@ -23,8 +23,8 @@ function openShipment(record={}){
  el('shipment-status').value=record.status??'preparing';
  items=(record.items??[{name:'',quantity:1,box:1,note:'',packed:false}]).map(item=>({...item}));
  renderItems();baseline=JSON.stringify(read());
- el('editor-kind').textContent=contents?(id?'保存済みの内容物リスト':'新規内容物リスト'):id?'保存済みの出荷':'新規出荷';
- el('editor-title').textContent=record.title||(contents?'内容物リスト':'出荷情報');
+ el('editor-kind').textContent=contents?(id?'保存済みの機材リスト':'新規機材リスト'):id?'保存済みの出荷':'新規出荷';
+ el('editor-title').textContent=record.title||(contents?'機材リスト':'出荷情報');
  renderList();
  status(id?'保存したデータを開きました。':contents?'品名・数量・箱番号を入力してください。':'新しい出荷です。');
 }
@@ -35,21 +35,24 @@ async function replaceEditor(action){
 }
 function renderItems(){
  el('items').replaceChildren(...items.map((item,index)=>{
-  const row=document.createElement('div');row.className='item-row';
-  const packed=document.createElement('input');packed.type='checkbox';packed.checked=item.packed;packed.setAttribute('aria-label','梱包済み');
-  packed.onchange=()=>{item.packed=packed.checked;};row.append(packed);
-  for(const [key,label,type] of [['name','品名','text'],['quantity','数量','number'],['box','箱番号','number'],['note','備考','text']]){
-   const field=document.createElement('label');field.textContent=label;
-   const input=document.createElement('input');input.type=type;input.value=item[key];
+  const row=document.createElement('tr');row.className='equipment-row';
+  const packed=document.createElement('input');packed.type='checkbox';packed.checked=item.packed;packed.setAttribute('aria-label','機材'+(index+1)+'の出荷確認');
+  packed.onchange=()=>{item.packed=packed.checked;};
+  const checkCell=document.createElement('td');checkCell.append(packed);row.append(checkCell);
+  for(const [key,label,type] of [['name','機材名・型番','text'],['quantity','数量','number'],['box','箱番号','number'],['note','備考','text']]){
+   const cell=document.createElement('td'),input=document.createElement('input');
+   input.type=type;input.value=item[key];input.setAttribute('aria-label',label+' '+(index+1));
    if(type==='number'){input.min=1;input.max=key==='box'?100:99999;input.step=1;}
    else input.maxLength=key==='name'?100:200;
+   if(key==='name')input.placeholder='例：SHURE SM58';
    input.required=key==='name'||type==='number';
    input.oninput=()=>{item[key]=type==='number'?input.valueAsNumber:input.value;};
    input.onchange=updateBoxes;
-   field.append(input);row.append(field);
+   cell.append(input);row.append(cell);
   }
-  const remove=document.createElement('button');remove.type='button';remove.textContent='×';remove.setAttribute('aria-label','内容物を削除');
-  remove.onclick=()=>{items.splice(index,1);renderItems();};row.append(remove);return row;
+  const remove=document.createElement('button');remove.type='button';remove.textContent='×';remove.setAttribute('aria-label','機材'+(index+1)+'を削除');
+  remove.onclick=()=>{items.splice(index,1);renderItems();};
+  const action=document.createElement('td');action.append(remove);row.append(action);return row;
  }));
  updateBoxes();
 }
@@ -66,7 +69,7 @@ function renderList(){
   const button=document.createElement('button');button.className='shipment';
   button.setAttribute('aria-current',String(record.id===id));
   const title=document.createElement('strong');title.textContent=record.title;
-  const detail=document.createElement('small');detail.textContent=record.recordType==='contents'?'内容物リスト':record.recipient;
+  const detail=document.createElement('small');detail.textContent=record.recordType==='contents'?'機材リスト':record.recipient;
   const meta=document.createElement('span');meta.className='shipment-meta';
   const date=document.createElement('small');date.textContent=record.date||'日付未設定';
   const badge=document.createElement('span');badge.className='state-badge '+record.status;badge.textContent=statuses[record.status];meta.append(date,badge);
@@ -87,12 +90,18 @@ el('shipment-form').onsubmit=async event=>{
  try{
   const saved=await api('/shipping/shipments'+(id?'/'+id:''),{shipment,version});
   id=saved.id;version=saved.version;baseline=snapshot;
-  el('editor-kind').textContent=shipment.recordType==='contents'?'保存済みの内容物リスト':'保存済みの出荷';el('editor-title').textContent=shipment.title;
-  status(changed()?'保存しました。保存後の変更があります。':'出荷情報を保存しました。');
+  el('editor-kind').textContent=shipment.recordType==='contents'?'保存済みの機材リスト':'保存済みの出荷';el('editor-title').textContent=shipment.title;
+  status(changed()?'保存しました。保存後の変更があります。':shipment.recordType==='contents'?'機材リストを保存しました。':'出荷情報を保存しました。');
   await reload();
  }catch(error){status(error.message);}
  finally{saving=false;el('save').disabled=false;}
 };
+el('toggle-saved').onclick=()=>{
+ const open=el('workspace').classList.toggle('saved-open');
+ el('toggle-saved').setAttribute('aria-expanded',String(open));
+};
+for(const [id,version] of [['print-check','check'],['print-enclosed','enclosed']])
+ el(id).onclick=()=>{el('list-version').value=version;el('preview-list').click();};
 el('new-contents').onclick=()=>replaceEditor(()=>openShipment({recordType:'contents'}));
 el('new-shipment').onclick=()=>replaceEditor(()=>openShipment());
 el('reload-list').onclick=reload;el('search').oninput=renderList;
@@ -151,26 +160,29 @@ el('preview-labels').onclick=()=>{
 el('preview-list').onclick=()=>{
  if(!validPrint())return;
  const shipment=read(),boxes=selectedBoxes(),pages=[];
+ const check=el('list-version').value==='check';
  const groups=el('list-layout').value==='boxes'?boxes.map(box=>[box]):[boxes];
  for(const group of groups){
   const entries=items.filter(item=>group.includes(item.box));
-  const page=node('section',undefined,'packing');
+  const page=node('section',undefined,'packing '+(check?'check-list':'enclosed-list'));
   const heading=node('div',undefined,'packing-heading');
   heading.append(node('div','裏方部'),node('div',shipment.date));
-  page.append(heading,node('h1','内容物リスト'),node('h2',shipment.title+(groups.length>1?' / 箱 '+group[0]:'')));
+  page.append(heading,node('h1',check?'出荷チェックリスト':'同梱機材リスト'),node('h2',shipment.title+(groups.length>1?' / 箱 '+group[0]:'')));
   if(shipment.recipient)page.append(node('p',shipment.recipient+'\n'+shipment.address));
   const summary=node('p',group.length+'箱 / '+entries.length+'品目 / 合計 '+entries.reduce((total,item)=>total+item.quantity,0)+'点','packing-summary');
   page.append(summary);
   const table=node('table'),head=node('tr');
-  for(const name of ['確認','箱','品名','数量','備考'])head.append(node('th',name));
+  for(const name of (check?['出荷','返却','箱','機材名・型番','数量','備考']:['No.','箱','機材名・型番','数量','備考']))head.append(node('th',name));
   const thead=node('thead');thead.append(head);table.append(thead);
   const tbody=node('tbody');
-  for(const item of entries){
+  for(const [index,item] of entries.entries()){
    const row=node('tr');
-   for(const value of [item.packed?'✓':'□',String(item.box),item.name,String(item.quantity),item.note])row.append(node('td',value));
+   const values=check?[item.packed?'✓':'□','□',String(item.box),item.name,String(item.quantity),item.note]:[String(index+1),String(item.box),item.name,String(item.quantity),item.note];
+   for(const value of values)row.append(node('td',value));
    tbody.append(row);
   }
   table.append(tbody);page.append(table);
+  if(check)page.append(node('p','出荷確認者：________________　確認日：________________','check-signature'));
   if(shipment.sender)page.append(node('p','差出人 '+shipment.sender+'\n'+shipment.senderAddress));
   if(shipment.note)page.append(node('p','備考\n'+shipment.note));
   pages.push(page);

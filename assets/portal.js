@@ -19,6 +19,6 @@ if (['radio','demo','view','auth_code','state'].some(key=>parameters.has(key))) 
       text.append(title,description);link.append(icon,text,arrow);return link;
     });root.replaceChildren(...links);
   } catch {
-    root.replaceChildren();for(const [url,title] of [['festival-radios/','トランシーバー管理'],['shipping/','出荷管理'],['recipt/','領収書'],['invoice/','請求書'],['stage-plan/','ステージ図面'],['Lightingconsole/','照明卓'],['mg12practice/','MG12 操作練習'],['https://app.urakatabu.com/lmc/app/admin','LMCアプリ（管理）'],['https://admin.urakatabu.com','裏方部CMS（HPの編集）']]){const link=document.createElement('a');link.className='app-link';link.href=url;link.textContent=title;root.append(link);}
+    root.replaceChildren();for(const [url,title] of [['festival-radios/','トランシーバー管理'],['shipping/','機材リスト'],['recipt/','領収書'],['invoice/','請求書'],['stage-plan/','ステージ図面'],['Lightingconsole/','照明卓'],['mg12practice/','MG12 操作練習'],['https://app.urakatabu.com/lmc/app/admin','LMCアプリ（管理）'],['https://admin.urakatabu.com','裏方部CMS（HPの編集）']]){const link=document.createElement('a');link.className='app-link';link.href=url;link.textContent=title;root.append(link);}
   }
 }

@@ -1,21 +1,21 @@
 <!doctype html>
 <html lang="ja" data-astryx-theme="neutral" data-theme="light" class="official-ui">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>出荷管理 | 裏方部</title>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>機材リスト | 裏方部</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/vendor/astryx/neutral-0.7.11.css"><link rel="stylesheet" href="../assets/astryx-ui.css?v=2"><link rel="stylesheet" href="../assets/account-header.css?v=lmc-dialog-1"><link rel="stylesheet" href="shipping.css?v=packing-list-1"><script type="module" src="shipping.js?v=packing-list-1"></script></head>
-<body><header class="app-header"><a href="/" class="brand"><img src="../assets/urakata_logo.svg" alt="" width="28" height="28">裏方部 アプリ</a><span class="header-divider"></span><strong>出荷管理</strong><urakata-account></urakata-account></header>
+<link rel="stylesheet" href="../assets/vendor/astryx/neutral-0.7.11.css"><link rel="stylesheet" href="../assets/astryx-ui.css?v=2"><link rel="stylesheet" href="../assets/account-header.css?v=lmc-dialog-1"><link rel="stylesheet" href="shipping.css?v=list-workspace-1"><script type="module" src="shipping.js?v=list-workspace-1"></script></head>
+<body><header class="app-header"><a href="/" class="brand"><img src="../assets/urakata_logo.svg" alt="" width="28" height="28">裏方部 アプリ</a><span class="header-divider"></span><strong>機材リスト</strong><urakata-account></urakata-account></header>
 <section id="auth-panel"><p id="auth-status" role="status">ログインを確認しています。</p><button id="login-receipt" disabled>裏方アカウントでログイン</button><button id="retry-session" hidden>再試行</button></section>
 <main id="workspace" hidden>
-<div class="workspace-heading"><div><p class="breadcrumb">アプリ / 出荷管理</p><h1>出荷管理</h1></div><div class="actions"><button id="new-contents" class="secondary">＋ 内容物リスト</button><button id="new-shipment" class="primary">＋ 新規出荷</button></div></div>
+<div class="workspace-heading"><div><p class="breadcrumb">アプリ / 機材リスト</p><h1>機材リスト</h1></div><div class="actions"><button id="toggle-saved" class="secondary" aria-expanded="false">保存したリスト</button><button id="new-contents" class="primary">＋ 新しいリスト</button><button id="new-shipment" hidden>新規出荷</button></div></div>
 <div class="layout">
-<aside class="shipment-sidebar"><div class="section-heading"><h2>出荷一覧</h2><button id="reload-list" class="icon-button" aria-label="一覧を更新" title="一覧を更新">↻</button></div>
+<aside class="shipment-sidebar"><div class="section-heading"><h2>保存したリスト</h2><button id="reload-list" class="icon-button" aria-label="一覧を更新" title="一覧を更新">↻</button></div>
 <div class="search-field"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg><input id="search" type="search" placeholder="出荷名・宛名を検索" aria-label="出荷を検索"></div>
 <div id="shipments"></div></aside>
 <section class="editor-column">
 <div class="editor-heading"><div><p class="eyebrow" id="editor-kind">新規出荷</p><h2 id="editor-title">出荷情報</h2></div><button id="save" class="primary" type="submit" form="shipment-form">保存</button></div>
 <p id="status" role="status"></p>
 <form id="shipment-form"><input id="record-type" type="hidden" value="shipment">
-<section class="form-section"><div class="section-heading"><h2>基本情報</h2><span class="section-index">01</span></div>
+<section class="form-section"><div class="section-heading"><h2>リスト情報</h2><span class="section-index">01</span></div>
 <label><span id="title-caption">出荷名</span><input id="title" maxlength="100" required></label>
 <div class="pair"><label><span id="date-caption">出荷日</span><input id="date" type="date"></label><label class="shipment-only">状況<select id="shipment-status"><option value="preparing">準備中</option><option value="ready">梱包済み</option><option value="shipped">出荷済み</option><option value="delivered">配達済み</option></select></label></div>
 </section><section class="form-section shipment-only"><div class="section-heading"><h2>お届け先</h2><span class="section-index">02</span></div><label>宛名<input id="recipient" maxlength="120" required placeholder="会社名・部署・氏名（様・御中を含む）"></label>
@@ -23,15 +23,18 @@
 <label>住所<textarea id="address" maxlength="400" rows="3" required></textarea></label>
 <details><summary>差出人</summary><label>名称・電話番号<input id="sender" maxlength="200"></label><label>住所<textarea id="senderAddress" maxlength="400"></textarea></label></details>
 </section><section class="form-section shipment-only"><div class="section-heading"><h2>配送情報</h2><span class="section-index">03</span></div><label>追跡番号<input id="tracking" maxlength="100"></label><label>備考<textarea id="note" maxlength="500"></textarea></label>
-</section><section class="form-section contents-section"><div class="section-heading"><h2>内容物</h2><span class="section-index">04</span></div><p>箱番号で荷物を分け、梱包したものにチェックを付けます。</p><div id="items"></div><button id="add-item" type="button">内容物を追加</button>
+</section><section class="form-section contents-section"><div class="section-heading"><h2>機材リスト</h2><span class="section-index">04</span></div><p>機材名・型番、数量、箱番号を1行ずつ入力します。確認欄は出荷チェック用です。</p><div class="equipment-table-wrap"><table class="equipment-table"><thead><tr><th>出荷確認</th><th>機材名・型番</th><th>数量</th><th>箱</th><th>備考</th><th><span class="visually-hidden">行操作</span></th></tr></thead><tbody id="items"></tbody></table></div><button id="add-item" type="button">機材を追加</button>
 </section></form></section>
-<section class="printing"><div class="section-heading"><h2>印刷</h2><svg class="print-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6z"/></svg></div><p class="printing-subtitle">宛名ラベル・内容物リスト</p>
+<section class="printing"><div class="section-heading"><h2>印刷する</h2><svg class="print-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6z"/></svg></div><p class="printing-subtitle">同じ機材リストから作成します。</p>
 <div class="label-settings"><label>ラベル用紙<select id="paper"><option value="80322">小 A-one 80322（40面）</option><option value="28387">標準 A-one 28387（10面）</option></select></label>
 <label>ラベルの内容<select id="label-kind"><option value="address">宛名</option><option value="contents">箱別の内容物</option></select></label>
 <label>印刷開始位置<select id="start-cell"></select></label></div><div class="pair"><label>印刷する箱<select id="print-box"></select></label></div>
 <details class="print-adjust shipment-only"><summary>印刷位置の微調整</summary><div class="pair"><label>横位置の補正（mm）<input id="offset-x" type="number" min="-10" max="10" step=".1" value="0"></label><label>縦位置の補正（mm）<input id="offset-y" type="number" min="-10" max="10" step=".1" value="0"></label></div></details>
 <p class="hint shipment-only">A4縦・倍率100%・余白なし・ヘッダーとフッターなしで印刷してください。最初に普通紙で位置を確認できます。28387はレーザープリンター用です。</p>
-<label>リストのまとめ方<select id="list-layout"><option value="all">箱番号を付けて一覧にまとめる</option><option value="boxes">箱ごとに改ページする</option></select></label><p class="hint">内容物リストはA4縦で印刷します。印刷画面からPDFとして保存できます。</p><div class="actions"><button id="preview-labels" class="shipment-only">ラベルを確認</button><button id="preview-list">内容物リストを確認</button></div>
+<label hidden>帳票<select id="list-version"><option value="check">出荷チェック用</option><option value="enclosed">同梱用</option></select></label>
+<div class="list-print-actions"><button id="print-check" type="button"><strong>出荷チェック用</strong><span>出荷・返却の確認欄付き</span></button><button id="print-enclosed" type="button"><strong>同梱用</strong><span>機材名・数量・箱・備考</span></button></div>
+<details class="list-print-options"><summary>リストの印刷設定</summary><label>まとめ方<select id="list-layout"><option value="all">一覧にまとめる</option><option value="boxes">箱ごとに改ページ</option></select></label></details>
+<p class="hint">機材リストはA4縦で印刷します。印刷画面からPDFとして保存できます。</p><div class="actions"><button id="preview-labels" class="shipment-only">ラベルを確認</button><button id="preview-list" hidden>機材リストを確認</button></div>
 </section></div>
 <dialog id="print-dialog"><div class="actions"><button id="print">印刷・PDF保存</button><button id="close-print">閉じる</button></div><p id="print-warning" role="status"></p><div id="print-preview"></div></dialog>
 </main><div id="print-area"></div></body></html>
