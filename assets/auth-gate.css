@@ -55,3 +55,16 @@
     .auth-progress::before { animation:none; transform:translateX(69%); }
   }
 }
+
+@media screen{
+ html.official-ui body:not(.authenticated)>section.auth-gate{border-radius:24px;padding:36px 30px;border:1px solid var(--color-border-subtle,#e3e5e8);box-shadow:0 4px 24px #17203308;animation:auth-card-enter .22s ease-out both;}
+ .auth-pending .auth-gate .auth-mark{position:relative;animation:auth-mark-pulse 1.8s ease-in-out infinite;}
+ .auth-gate .auth-state{min-height:64px;gap:14px}.auth-gate .auth-progress{width:min(220px,80%);height:3px;background:var(--color-background-muted,#edf0f4);}
+ .auth-gate .auth-progress::before{width:35%;animation:auth-check-slide 1.3s cubic-bezier(.4,0,.2,1) infinite;}
+ .auth-gate #auth-status{font-weight:400}.auth-gate .auth-back{display:inline-block;font-size:13px;margin-top:20px;}
+ .auth-gate #retry-session,.auth-gate #login-receipt{transition:background .15s,opacity .15s;}
+ @keyframes auth-check-slide{from{transform:translateX(-110%)}to{transform:translateX(390%)}}
+ @keyframes auth-mark-pulse{50%{box-shadow:0 0 0 7px #7477750a;opacity:.65}}
+ @keyframes auth-card-enter{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+ @media(prefers-reduced-motion:reduce){html.official-ui body:not(.authenticated)>section.auth-gate,.auth-pending .auth-gate .auth-mark,.auth-gate .auth-progress::before{animation:none}.auth-gate .auth-progress::before{width:100%;transform:none;opacity:.5}}
+}

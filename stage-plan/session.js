@@ -21,6 +21,7 @@ export async function api(path,body){
 
 function status(message,pending=false,retry=false){
  document.documentElement.classList.toggle('auth-pending',pending);
+ document.querySelector('.auth-gate')?.setAttribute('aria-busy',String(pending));
  el('auth-status').textContent=message;
  el('login-receipt').disabled=pending;
  el('retry-session').hidden=!retry;
@@ -50,8 +51,7 @@ export function setupSession(onReady,hasChanges){
   status('ログインを確認しています。',true);
   try{
    if(!auth){
-    const {initializeApp}=await import('https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js');
-    sdk=await import('https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js');
+    const [{initializeApp},authModule]=await Promise.all([import('https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js'),import('https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js')]);sdk=authModule;
     auth=sdk.getAuth(initializeApp({apiKey:'AIzaSyAWtITnn5uMOPBgOY0Bd7Rt5IN1ry8XoJI',authDomain:'urakata-app.firebaseapp.com',projectId:'urakata-app',appId:'1:407777765696:web:045c2d94729022b4eab2a5'}));
    }
    await auth.authStateReady();

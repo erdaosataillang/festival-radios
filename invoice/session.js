@@ -10,6 +10,7 @@ const encode=bytes=>btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(
 const decode=value=>Uint8Array.from(atob(value.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(value.length/4)*4,'=')),c=>c.charCodeAt(0));
 function showAuthStatus(message, pending = false, retry = false) {
  document.documentElement.classList.toggle('auth-pending', pending);
+ document.querySelector('.auth-gate')?.setAttribute('aria-busy',String(pending));
  el('auth-status').textContent = message;
  el('login-receipt').disabled = pending;
  el('retry-session').hidden = !retry;
@@ -127,7 +128,7 @@ async function openIssuedDocument(id) {
 async function start(){
  showAuthStatus('ログインを確認しています。', true);
  if (!auth) {
- const {initializeApp}=await import('https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js');fb=await import('https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js');
+ const [{initializeApp},authModule]=await Promise.all([import('https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js'),import('https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js')]);fb=authModule;
  auth=fb.getAuth(initializeApp({apiKey:'AIzaSyAWtITnn5uMOPBgOY0Bd7Rt5IN1ry8XoJI',authDomain:'urakata-app.firebaseapp.com',projectId:'urakata-app',appId:'1:407777765696:web:045c2d94729022b4eab2a5'}));
  }
  await auth.authStateReady();const params=new URLSearchParams(location.search);
@@ -201,13 +202,16 @@ async function refreshSession() {
  }
 }
 
+let initialCheck;
 function checkLogin() {
- start().catch(error => {
+ if(initialCheck)return initialCheck;
+ initialCheck=start().catch(error => {
   const message = [400, 401, 403].includes(error.status)
    ? error.message : 'ログインを確認できませんでした。通信状況を確認して再試行してください。';
   lock(message);
   showAuthStatus(message, false, ![400, 401, 403].includes(error.status));
- });
+ }).finally(()=>{initialCheck=null;});
+ return initialCheck;
 }
 
 el('retry-session').onclick = checkLogin;
