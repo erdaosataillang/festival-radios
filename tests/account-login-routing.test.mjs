@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-const apps=[['invoice','invoice','invoice'],['recipt','AUTHORIZE','receipt'],['stage-plan','authorize','stage'],['festival-radios','config','festival-radio']];
+const apps=[['invoice','invoice','invoice'],['recipt','AUTHORIZE','receipt'],['stage-plan','authorize','stage'],['festival-radios','config','festival-radio'],['shipping','authorize','stage']];
 test('all portal app login routes use the shared account entry and retain code/PKCE exchange',async()=>{
  for(const [app] of apps){
   const source=await readFile(new URL(`../${app}/${app==='festival-radios'?'config':'session'}.js`,import.meta.url),'utf8');
