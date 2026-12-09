@@ -110,6 +110,19 @@
               "value": "no-cache"
             }
           ]
+        },
+        {
+          "source": "/lmc/app/booking.html",
+          "headers": [
+            {
+              "key": "Content-Security-Policy",
+              "value": "base-uri 'self'; form-action 'self'; frame-ancestors 'self'; object-src 'none'"
+            },
+            {
+              "key": "X-Frame-Options",
+              "value": "SAMEORIGIN"
+            }
+          ]
         }
       ]
     }
