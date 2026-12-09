@@ -58,6 +58,7 @@ const seen=new Set();
 for(const app of apps){
   if(!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(app.id)||seen.has(app.id))throw new Error('Invalid or duplicate app id');
   seen.add(app.id);
+  if(app.launchUrl!==undefined && (typeof app.launchUrl!=='string'||new URL(app.launchUrl).protocol!=='https:'))throw new Error('Invalid app launch URL');
   if(app.url){if(new URL(app.url).protocol!=='https:')throw new Error('Invalid app URL');continue;}
   if(app.path!==undefined && (typeof app.path!=='string'||app.path.toLowerCase()!==app.id))throw new Error('Invalid app path');
   if((await lstat(join(root,app.path??app.id))).isSymbolicLink())throw new Error('App directories cannot be symlinks');

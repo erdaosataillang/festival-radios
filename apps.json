@@ -60,6 +60,7 @@
     "id": "schedule",
     "title": "日程・シフト管理",
     "description": "参加できる日時の回答・シフトの登録・在席状況の確認",
-    "icon": "calendar"
+    "icon": "calendar",
+    "launchUrl": "https://liff.line.me/2008162165-Z3QrhDFr"
   }
 ]
