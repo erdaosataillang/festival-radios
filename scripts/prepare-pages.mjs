@@ -44,6 +44,16 @@ self.addEventListener('activate',event=>{event.waitUntil((async()=>{
 `);
 }
 const apps=JSON.parse(await readFile(join(root,'apps.json'),'utf8'));
+async function buildSchedule(){
+  const checkout=await mkdtemp(join(tmpdir(),'urakata-schedule-'));
+  const source=process.env.SCHEDULE_APP_SOURCE?resolve(process.env.SCHEDULE_APP_SOURCE):checkout;
+  if(!process.env.SCHEDULE_APP_SOURCE)await runFile('git',['clone','--depth','1','https://github.com/erdaosataillang/lmc-schedule.git',source]);
+  await runFile('npm',['ci'],{cwd:source});
+  await runFile('npm',['run','build'],{cwd:source,env:{...process.env,VITE_BASE_PATH:'/schedule/'}});
+  await rm(join(root,'schedule'),{recursive:true,force:true});
+  await cp(join(source,'dist'),join(root,'schedule'),{recursive:true});
+}
+await buildSchedule();
 const seen=new Set();
 for(const app of apps){
   if(!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(app.id)||seen.has(app.id))throw new Error('Invalid or duplicate app id');

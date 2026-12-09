@@ -101,6 +101,15 @@
               "value": "no-cache"
             }
           ]
+        },
+        {
+          "source": "/schedule{,/,/index.html}",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "no-cache"
+            }
+          ]
         }
       ]
     }

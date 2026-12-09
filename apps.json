@@ -55,5 +55,11 @@
     "description": "公式ホームページの編集・管理",
     "icon": "receipt",
     "url": "https://admin.urakatabu.com"
+  },
+  {
+    "id": "schedule",
+    "title": "日程・シフト管理",
+    "description": "参加できる日時の回答・シフトの登録・在席状況の確認",
+    "icon": "calendar"
   }
 ]

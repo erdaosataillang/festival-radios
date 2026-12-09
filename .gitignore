@@ -4,3 +4,5 @@ node_modules/
 /receipt-backend/functions/kiwi-assets/
 /stage-hosting/
 .firebase/
+
+/schedule/

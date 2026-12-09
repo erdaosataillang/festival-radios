@@ -25,5 +25,8 @@
   {
     "id": "urakata-cms",
     "url": "https://admin.urakatabu.com"
+  },
+  {
+    "id": "schedule"
   }
 ]

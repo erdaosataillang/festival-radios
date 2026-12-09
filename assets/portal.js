@@ -3,7 +3,7 @@ const parameters = new URLSearchParams(location.search);
 if (['radio','demo','view','auth_code','state'].some(key=>parameters.has(key))) {
   location.replace(new URL(`./festival-radios/${location.search}${location.hash}`,location.href));
 } else {
-  const icons={stage:'<path d="M3 19h18M5 19V5h14v14M5 8h14M8 8v4m8-4v4M8 16h8"/>',radio:'<path d="M8 8V3M6 8h12v13H6zM9 11h6M9 15h6M9 18h3M15 3v2"/>',receipt:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/>'};
+  const icons={calendar:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 11h18M8 15h3m3 0h2"/>',stage:'<path d="M3 19h18M5 19V5h14v14M5 8h14M8 8v4m8-4v4M8 16h8"/>',radio:'<path d="M8 8V3M6 8h12v13H6zM9 11h6M9 15h6M9 18h3M15 3v2"/>',receipt:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/>'};
   const root=document.getElementById('apps');
   try {
     const response=await fetch('apps.json?v=mg12practice-1');if(!response.ok)throw new Error('apps');
