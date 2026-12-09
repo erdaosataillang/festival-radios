@@ -51,7 +51,7 @@ async function login(){
 }
 function describePasskeys(){el('account-name').textContent=profile?.name||'';el('passkey-state').textContent=passkeys?'登録済み（発行時に本人確認します）':'発行前にパスキーを登録してください。';el('register-passkey').textContent=passkeys?'パスキーを追加':'パスキーを登録';}
 function applyIssuer(){
- if(!issuer)return;
+ if(document.body.dataset.receiptMode==='past'||!issuer)return;
  el('issuer').value=issuer.name;el('address').value=issuer.address;el('phone').value=issuer.phone;
  el('issuer-summary').textContent='登録済みの発行者情報を自動入力しています。';
  window.render();

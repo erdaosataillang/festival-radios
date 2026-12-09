@@ -1,4 +1,4 @@
-function documentAutosave({read,getId,setId,status}){
+function documentAutosave({read,getId,setId,status,enabled=()=>true}){
  let saved='',generation=0,timer,pending=null;
  const snapshot=()=>{const data={...read()};delete data.number;delete data.permanent;return JSON.stringify(data);};
  const reset=(existing=false)=>{
@@ -6,13 +6,13 @@ function documentAutosave({read,getId,setId,status}){
  };
  const schedule=()=>{
   clearTimeout(timer);
-  if(!window.receiptSession?.profile||document.querySelector('dialog[open]')||document.querySelector('#print-preview')?.disabled)return;
+  if(!enabled()||!window.receiptSession?.profile||document.querySelector('dialog[open]')||document.querySelector('#print-preview')?.disabled)return;
   timer=setTimeout(()=>save(),1400);
  };
  async function save(){
   clearTimeout(timer);
   if(pending){await pending;return save();}
-  if(!window.receiptSession?.profile)return false;
+  if(!enabled()||!window.receiptSession?.profile)return false;
   const serial=snapshot();
   if(serial===saved)return true;
   const epoch=generation,id=getId();

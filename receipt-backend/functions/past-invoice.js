@@ -19,6 +19,18 @@ function pastReceipt(value,now){
  const permanent=value.permanent??'';
  if(typeof permanent!=='string'||permanent.trim().length>40)throw Object.assign(new Error('永久伝票番号は40文字以内で入力してください。'),{status:400});
  const {subject,total,...common}=data;
- return {...common,permanent:permanent.trim(),purpose:subject,amount:total};
+ const extra={};
+ for(const [key,max] of [['address',250],['phone',40],['detail',150],['honorific',4]]){
+  if(value[key]===undefined)continue;
+  if(typeof value[key]!=='string'||value[key].length>max)throw Object.assign(new Error('領収書の入力内容を確認してください。'),{status:400});
+  extra[key]=value[key].trim();
+ }
+ const discount=Number(value.discount??0);
+ if(!Number.isSafeInteger(discount)||discount<0)throw Object.assign(new Error('割引を確認してください。'),{status:400});
+ if(discount){
+  if(!Number.isSafeInteger(value.grossAmount)||value.grossAmount>999999999999||value.grossAmount-discount!==total)throw Object.assign(new Error('割引後の金額を確認してください。'),{status:400});
+  Object.assign(extra,{discount,grossAmount:value.grossAmount});
+ }
+ return {...common,...extra,permanent:permanent.trim(),purpose:subject,amount:total};
 }
 module.exports={pastInvoice,pastReceipt};

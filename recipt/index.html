@@ -7,7 +7,7 @@
 .seal-preview-wrap{background:#f8f9fa;border-radius:12px;margin-top:20px;display:flex;justify-content:center;padding:24px}.seal-preview-wrap svg{width:160px;height:160px}.nav-icon{width:56px}@media print{#seal-view{display:none!important}}.app-home{color:#0b57d0;text-decoration:none;padding:10px 0}.app-home:focus-visible{outline:2px solid #0b57d0;outline-offset:3px}body:not(.authenticated)>main,body:not(.authenticated)>.bottom-nav{display:none!important}body.authenticated>.auth-gate{display:none}</style><link rel="stylesheet" href="../assets/document-start.css?v=1"><link rel="stylesheet" href="mobile.css?v=receipt-shared-20261205"><link rel="stylesheet" href="../assets/auth-gate.css?v=account-check-20261208"><link rel="stylesheet" href="../assets/account-header.css?v=lmc-dialog-1"><link rel="stylesheet" href="../assets/document-layout.css?v=preview-editor-1">
 <link rel="stylesheet" media="screen" href="../assets/vendor/astryx/neutral-0.7.11.css"><link rel="stylesheet" href="../assets/official-theme.css?v=1"><link rel="stylesheet" href="../assets/astryx-ui.css?v=2"><section class="auth-gate" aria-labelledby="login-title"><div class="auth-mark"><img src="../assets/urakata_logo.svg" alt="裏方部" width="38" height="38"></div><h1 id="login-title">領収書</h1><div class="auth-state"><p id="auth-status" role="status" aria-live="polite">ログインを確認しています。</p><div class="auth-progress" aria-hidden="true"></div></div><button id="login-receipt" type="button" class="primary" disabled>裏方アカウントでログイン</button><button id="retry-session" type="button" hidden>接続を再試行</button><a class="auth-back" href="../">アプリ一覧へ</a></section><header><div class="header-title">領収書</div><a class="header-brand app-home" href="../">アプリ一覧</a><urakata-account></urakata-account></header>
 <main><section id="issued-panel" class="panel" hidden><h2>発行済みの領収書</h2><p id="issued-status" role="status"></p><a class="app-home" href="./">作成画面へ戻る</a></section><section id="input-view" class="view input-view" role="tabpanel" aria-labelledby="tab-input"><details id="account-settings" class="panel"><summary>アカウント・本人確認</summary><p id="account-name"></p><p id="passkey-state" class="hint"></p><div class="actions"><button id="register-passkey" class="primary" type="button">パスキーを登録</button><button id="logout-receipt" type="button">ログアウト</button></div><p class="hint">発行のたびに顔・指紋または端末のPINで本人確認します。</p></details><div class="panel"><h2>領収書の作成</h2>
-<form id="form" autocomplete="on">
+<form id="form" autocomplete="on"><div id="past-mode-banner" class="panel" hidden><strong>過去の領収書を追加</strong><p class="hint">発行済みの領収書の内容と番号を入力し、記録に追加します。</p><button id="cancel-past-mode" type="button">通常の作成に戻る</button></div>
 <fieldset><legend>宛名・金額</legend><div class="recipient-row"><div><label for="recipient">宛名 *</label><input id="recipient" required maxlength="100" placeholder="宛名を入力" autocomplete="organization" enterkeyhint="next"></div><div><label for="honorific">敬称</label><select id="honorific"><option>御中</option><option>様</option></select></div></div>
 <label for="date">発行日 *</label><input id="date" type="date" required>
 <label for="discount">割引（税込・円）</label><input id="discount" type="number" min="0" max="999999999999" step="1" value="0" inputmode="numeric"><label for="target-total">税込の目標金額（円）</label><input id="target-total" type="number" min="1" max="999999999999" step="1" placeholder="例：12000" inputmode="numeric"><button id="apply-target-total" type="button">この税込金額に合わせる</button><p id="target-total-status" class="hint" role="status"></p><label for="amount">割引前の金額（税込・円） *</label><div class="amount-field"><span aria-hidden="true">¥</span><input id="amount" type="number" inputmode="numeric" min="1" max="999999999999" step="1" value="24000" required enterkeyhint="next"></div>
@@ -27,7 +27,7 @@
 <button type="submit" class="primary">登録</button></form>
 <div class="seal-preview-wrap"><svg id="seal-preview" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 220" role="img" aria-label="印鑑のプレビュー"></svg></div>
 <p id="seal-status" class="status" role="status" aria-live="polite"></p><details class="signature-settings"><summary>PDFの電子署名</summary><label for="signatureMode">PDFへの電子署名</label><select id="signatureMode"><option value="unsigned">付けない</option><option value="signed">証明書を埋め込んで署名する</option></select><label for="certificateFile">電子証明書（.p12／.pfx、RSA）</label><input id="certificateFile" type="file" accept=".p12,.pfx,application/x-pkcs12"><label for="certificatePassword">証明書のパスワード</label><input id="certificatePassword" type="password" autocomplete="off"><div class="actions"><button type="button" id="load-certificate" class="primary">読み込む</button><button type="button" id="clear-certificate">解除</button></div><p id="certificate-status" class="status" role="status" aria-live="polite">証明書は未読み込みです。</p><p class="hint">証明書・秘密鍵・パスワードはサーバーに送信せず、この画面を閉じると解除されます。証明書の信頼性は、対応するPDF閲覧ソフトで確認してください。認証局のタイムスタンプ・長期署名には対応していません。</p></details></div></section><footer>発行済みは利用者間で共有し、下書きは自分だけに表示します。</footer></main>
-<dialog id="past-receipt-dialog" aria-labelledby="past-receipt-title"><form id="past-receipt-form"><h2 id="past-receipt-title">過去の領収書を追加</h2><p class="hint">発行済みの領収書の情報を記録します。新しい領収書の発行や通知は行いません。</p><label for="past-number">領収書番号 *</label><input id="past-number" name="number" type="text" required maxlength="40"><label for="past-permanent">永久伝票番号</label><input id="past-permanent" name="permanent" maxlength="40"><label for="past-date">発行日 *</label><input id="past-date" name="date" type="date" required><label for="past-recipient">宛先 *</label><input id="past-recipient" name="recipient" type="text" required maxlength="100"><label for="past-issuer">発行者名 *</label><input id="past-issuer" name="issuer" type="text" required maxlength="100"><label for="past-purpose">但し書き *</label><input id="past-purpose" name="purpose" type="text" required maxlength="250"><label for="past-amount">税込金額（円） *</label><input id="past-amount" name="amount" type="number" required min="1" max="999999999999" step="1"><label for="past-note">備考</label><textarea id="past-note" name="note" maxlength="400"></textarea><p id="past-receipt-status" class="status" role="status"></p><div class="actions"><button type="submit" id="past-receipt-save" class="primary">記録を追加</button><button type="button" id="past-receipt-close">キャンセル</button></div></form></dialog><dialog id="past-detail-dialog" aria-labelledby="past-detail-title"><h2 id="past-detail-title">過去の領収書</h2><p class="hint">過去分として登録した記録です。</p><dl id="past-detail"></dl><button type="button" id="past-detail-close">閉じる</button></dialog><nav class="bottom-nav" aria-label="領収書メニュー"><div class="nav-inner" role="tablist" aria-label="画面切り替え"><button id="tab-input" class="nav-item" type="button" role="tab" aria-selected="true" aria-controls="input-view" data-view="input"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3l7 7M4 20l4-1L20 7a2.1 2.1 0 0 0-3-3L5 16z"/></svg></span><span>入力</span></button><button id="tab-seal" class="nav-item" type="button" role="tab" aria-selected="false" aria-controls="seal-view" data-view="seal"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 13V8a3 3 0 0 1 6 0v5l3 3v3H6v-3zM5 22h14"/></svg></span><span>印鑑</span></button><button id="tab-preview" class="nav-item" type="button" role="tab" aria-selected="false" aria-controls="preview-view" data-view="preview"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg></span><span>プレビュー</span></button><button id="tab-history" class="nav-item" type="button" role="tab" aria-selected="false" aria-controls="history-view" data-view="history"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2.5 7M3 4v7h7M12 7v5l3 2"/></svg></span><span>履歴</span></button></div></nav><dialog id="issuer-dialog" aria-labelledby="issuer-dialog-title"><form id="issuer-profile-form"><h2 id="issuer-dialog-title">発行者情報の登録</h2><p class="hint">登録した情報を次回から自動入力します。</p><label for="profileIssuerName">発行者名 *</label><input id="profileIssuerName" required maxlength="100" autocomplete="organization" placeholder="会社名・屋号・氏名"><label for="profileIssuerAddress">住所</label><textarea id="profileIssuerAddress" maxlength="250" autocomplete="street-address" placeholder="郵便番号・住所"></textarea><label for="profileIssuerPhone">電話番号</label><input id="profileIssuerPhone" type="tel" maxlength="40" autocomplete="tel"><p id="issuer-dialog-status" class="status" role="status" aria-live="polite"></p><div class="actions"><button id="issuer-dialog-save" type="submit" class="primary">登録して使う</button><button id="issuer-dialog-close" type="button" hidden>閉じる</button><button id="issuer-dialog-logout" type="button">ログアウト</button></div></form></dialog><script src="vendor/forge.min.js"></script><script src="certificate-signing.js"></script><script src="seal-generator.js"></script><script src="receipt-pdf.js"></script><script src="../assets/preview-editor.js"></script><script src="../assets/document-autosave.js?v=1"></script><script>
+<dialog id="past-receipt-dialog" aria-labelledby="past-receipt-title"><form id="past-receipt-form"><h2 id="past-receipt-title">過去の領収書を追加</h2><p class="hint">発行済みの領収書の情報を記録します。新しい領収書の発行や通知は行いません。</p><label for="past-number">領収書番号 *</label><input id="past-number" name="number" type="text" required maxlength="40"><label for="past-permanent">永久伝票番号</label><input id="past-permanent" name="permanent" maxlength="40"><label for="past-date">発行日 *</label><input id="past-date" name="date" type="date" required><label for="past-recipient">宛先 *</label><input id="past-recipient" name="recipient" type="text" required maxlength="100"><label for="past-issuer">発行者名 *</label><input id="past-issuer" name="issuer" type="text" required maxlength="100"><label for="past-purpose">但し書き *</label><input id="past-purpose" name="purpose" type="text" required maxlength="250"><label for="past-amount">税込金額（円） *</label><input id="past-amount" name="amount" type="number" required min="1" max="999999999999" step="1"><label for="past-note">備考</label><textarea id="past-note" name="note" maxlength="400"></textarea><p id="past-receipt-status" class="status" role="status"></p><div class="actions"><button type="submit" id="past-receipt-save" class="primary">記録を追加</button><button type="button" id="past-receipt-close">キャンセル</button></div></form></dialog><dialog id="past-detail-dialog" aria-labelledby="past-detail-title"><h2 id="past-detail-title">過去の領収書</h2><p class="hint">過去分として登録した記録です。</p><dl id="past-detail"></dl><button type="button" id="past-detail-close">閉じる</button></dialog><nav class="bottom-nav" aria-label="領収書メニュー"><div class="nav-inner" role="tablist" aria-label="画面切り替え"><button id="tab-input" class="nav-item" type="button" role="tab" aria-selected="true" aria-controls="input-view" data-view="input"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3l7 7M4 20l4-1L20 7a2.1 2.1 0 0 0-3-3L5 16z"/></svg></span><span>入力</span></button><button id="tab-seal" class="nav-item" type="button" role="tab" aria-selected="false" aria-controls="seal-view" data-view="seal"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 13V8a3 3 0 0 1 6 0v5l3 3v3H6v-3zM5 22h14"/></svg></span><span>印鑑</span></button><button id="tab-preview" class="nav-item" type="button" role="tab" aria-selected="false" aria-controls="preview-view" data-view="preview"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg></span><span>プレビュー</span></button><button id="tab-history" class="nav-item" type="button" role="tab" aria-selected="false" aria-controls="history-view" data-view="history"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2.5 7M3 4v7h7M12 7v5l3 2"/></svg></span><span>履歴</span></button></div></nav><dialog id="issuer-dialog" aria-labelledby="issuer-dialog-title"><form id="issuer-profile-form"><h2 id="issuer-dialog-title">発行者情報の登録</h2><p class="hint">登録した情報を次回から自動入力します。</p><label for="profileIssuerName">発行者名 *</label><input id="profileIssuerName" required maxlength="100" autocomplete="organization" placeholder="会社名・屋号・氏名"><label for="profileIssuerAddress">住所</label><textarea id="profileIssuerAddress" maxlength="250" autocomplete="street-address" placeholder="郵便番号・住所"></textarea><label for="profileIssuerPhone">電話番号</label><input id="profileIssuerPhone" type="tel" maxlength="40" autocomplete="tel"><p id="issuer-dialog-status" class="status" role="status" aria-live="polite"></p><div class="actions"><button id="issuer-dialog-save" type="submit" class="primary">登録して使う</button><button id="issuer-dialog-close" type="button" hidden>閉じる</button><button id="issuer-dialog-logout" type="button">ログアウト</button></div></form></dialog><script src="vendor/forge.min.js"></script><script src="certificate-signing.js"></script><script src="seal-generator.js"></script><script src="receipt-pdf.js"></script><script src="../assets/preview-editor.js"></script><script src="../assets/document-autosave.js?v=2"></script><script>
 const ids=['recipient','honorific','date','discount','amount','purpose','detail','number','permanent','issuer','address','phone','note','seal','sealName','sealShape','sealFont','signatureMode'];
 const el=id=>document.getElementById(id);
 el('date').value=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo'}).format(new Date());
@@ -35,8 +35,9 @@ let history=[],draftId=null;window.addEventListener('receipt-cloud-history',even
 
 function data(){const d=Object.fromEntries(ids.map(id=>[id,el(id).value]));const discount=Number(d.discount||0);if(discount){d.grossAmount=Number(d.amount);d.amount=d.grossAmount-discount;}return d;}
 let issuedSnapshot;
+let pastMode=false;
 function render(){
-const d=issuedSnapshot||data();if(el('pdf-download').dataset.signature!==JSON.stringify(d)){el('pdf-download').hidden=true;el('pdf-status').textContent='';if(!el('print-preview').disabled)el('print-preview').textContent='本人確認して発行'}const set=(key,text)=>{const node=el('receipt-'+key);node.textContent=text||'';node.removeAttribute('textLength');node.removeAttribute('lengthAdjust');const max=Number(node.dataset.width);if(node.getComputedTextLength()>max){node.setAttribute('textLength',max);node.setAttribute('lengthAdjust','spacingAndGlyphs')}};
+const d=issuedSnapshot||data();if(el('pdf-download').dataset.signature!==JSON.stringify(d)){el('pdf-download').hidden=true;el('pdf-status').textContent='';if(!el('print-preview').disabled)el('print-preview').textContent=pastMode?'過去の記録を追加':'本人確認して発行'}const set=(key,text)=>{const node=el('receipt-'+key);node.textContent=text||'';node.removeAttribute('textLength');node.removeAttribute('lengthAdjust');const max=Number(node.dataset.width);if(node.getComputedTextLength()>max){node.setAttribute('textLength',max);node.setAttribute('lengthAdjust','spacingAndGlyphs')}};
 set('recipient',d.recipient);set('honorific',d.honorific);
 set('number',d.number);set('permanent',d.permanent);
 const parts=d.date.split('-');set('date',parts.length===3?parts[0]+'年'+Number(parts[1])+'月'+Number(parts[2])+'日':'');
@@ -78,7 +79,7 @@ window.openIssuedPreview = documentSnapshot => {
  showView('preview');
 };
 function status(text){el('status').textContent=text}
-function valid(){if(!window.receiptSession?.profile){document.getElementById('auth-status').textContent='裏方アカウントでログインしてください。';return false}if(!window.receiptSession.issuer){window.receiptSession.editIssuer();return false}if(el('signatureMode').value==='signed'&&!receiptSigningIdentity){showView('seal');document.querySelector('.signature-settings').open=true;el('certificate-status').textContent='電子署名に使う証明書を読み込んでください。';return false}if(el('seal').value==='generated'&&!el('sealName').value.trim()){showView('seal');el('seal-status').textContent='印鑑に入れる文字を入力してください。';el('sealName').focus();return false}if(Number(el('discount').value)<0||Number(el('discount').value)>=Number(el('amount').value)){status('割引は金額より小さい整数で入力してください。');return false}const form=el('form');if(!form.checkValidity()){showView('input');const invalid=form.querySelector(':invalid');if(invalid?.closest('details'))invalid.closest('details').open=true;form.reportValidity();return false}return true}
+function valid(){if(pastMode)return validPast();if(!window.receiptSession?.profile){document.getElementById('auth-status').textContent='裏方アカウントでログインしてください。';return false}if(!window.receiptSession.issuer){window.receiptSession.editIssuer();return false}if(el('signatureMode').value==='signed'&&!receiptSigningIdentity){showView('seal');document.querySelector('.signature-settings').open=true;el('certificate-status').textContent='電子署名に使う証明書を読み込んでください。';return false}if(el('seal').value==='generated'&&!el('sealName').value.trim()){showView('seal');el('seal-status').textContent='印鑑に入れる文字を入力してください。';el('sealName').focus();return false}if(Number(el('discount').value)<0||Number(el('discount').value)>=Number(el('amount').value)){status('割引は金額より小さい整数で入力してください。');return false}const form=el('form');if(!form.checkValidity()){showView('input');const invalid=form.querySelector(':invalid');if(invalid?.closest('details'))invalid.closest('details').open=true;form.reportValidity();return false}return true}
 function renderHistory(){
  const root=el('history');root.replaceChildren();
  if(!history.length){const p=document.createElement('p');p.className='empty';p.textContent='記録はまだありません。';root.append(p);return}
@@ -97,8 +98,8 @@ function renderHistory(){
   actions.append(button);row.append(text,actions);root.append(row);
  }
 }
-const autosave=documentAutosave({read:data,getId:()=>draftId,setId:id=>{draftId=id;},status});
-async function saveCloudDraft(){const ok=await autosave.save();if(ok)try{await window.receiptSession.refreshHistory();}catch{}return ok;}
+const autosave=documentAutosave({read:data,getId:()=>draftId,setId:id=>{draftId=id;},status,enabled:()=>!pastMode});
+async function saveCloudDraft(){if(pastMode)return addPastRecord();const ok=await autosave.save();if(ok)try{await window.receiptSession.refreshHistory();}catch{}return ok;}
 el('apply-target-total').onclick=()=>{
  const target=Number(el('target-total').value),gross=Number(el('amount').value);
  if(!Number.isSafeInteger(target)||target<1||target>gross){el('target-total-status').textContent='目標金額は割引前の税込金額以下の整数で入力してください。';return;}
@@ -111,18 +112,67 @@ el('history-refresh').onclick=async()=>{el('history-refresh').disabled=true;el('
 el('form').addEventListener('input',()=>{render();status('')});
 el('form').addEventListener('submit',e=>{e.preventDefault();openReceiptPdf() });
 el('save').onclick=saveCloudDraft;
+function setPastMode(value){
+ pastMode=value;document.body.dataset.receiptMode=value?'past':'normal';
+ el('past-mode-banner').hidden=!value;
+ for(const key of ['number','permanent','issuer','address','phone'])el(key).readOnly=!value;
+ el('number').required=value;el('number').maxLength=40;el('permanent').maxLength=40;
+ el('number').placeholder=value?'発行済みの伝票番号':'発行時に自動で付与';
+ el('permanent').placeholder=value?'発行済みの永久伝票番号':'発行時に自動で付与';
+ for(const key of ['save','save-preview'])el(key).textContent=value?'過去の記録を追加':'下書き保存';
+ el('print-preview').textContent=value?'過去の記録を追加':'本人確認して発行';
+ el('edit-issuer').hidden=value;
+ el('issuer-summary').textContent=value?'当時の発行者情報を入力してください。':'登録済みの発行者情報を自動入力しています。';
+ el('date').max=value?new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo'}).format(new Date()):'';
+}
+function beginPast(){
+ if(!window.receiptSession?.profile?.admin)return;
+ newDocument();setPastMode(true);
+ el('amount').value='';el('purpose').value='';el('detail').value='';
+ el('number').closest('details').open=true;
+ el('seal').value='hide';el('signatureMode').value='unsigned';
+ render();status('発行済みの領収書の内容を入力してください。');el('recipient').focus();
+}
+el('cancel-past-mode').onclick=newDocument;
+function validPast(){
+ if(!window.receiptSession?.profile?.admin){status('過去分を追加する権限がありません。');return false;}
+ const form=el('form');
+ if(!form.checkValidity()){showView('input');form.querySelector(':invalid')?.closest('details')?.setAttribute('open','');form.reportValidity();return false;}
+ const d=data();
+ if(!Number.isSafeInteger(Number(d.amount))||Number(d.amount)<1){status('割引後の金額を確認してください。');return false;}
+ return true;
+}
+let addingPast=false;
+async function addPastRecord(){
+ if(addingPast||!validPast())return false;
+ addingPast=true;
+ const snapshot=data();
+ for(const key of ['save','save-preview','print-preview'])el(key).disabled=true;
+ status('過去の記録を追加しています…');
+ try{
+  await window.receiptSession.addPastReceipt({...snapshot,amount:Number(snapshot.amount)});
+  if(JSON.stringify(snapshot)===JSON.stringify(data())){newDocument();showView('history');}
+  status('過去の領収書を追加しました。');
+  try{await window.receiptSession.refreshHistory();el('cloud-history-status').textContent='過去の領収書を追加しました。';}catch{el('cloud-history-status').textContent='追加済みです。再読み込みしてください。';}
+  return true;
+ }catch(error){status(error.message);el('pdf-status').textContent=error.message;return false;}
+ finally{addingPast=false;for(const key of ['save','save-preview','print-preview'])el(key).disabled=false;}
+}
 function newDocument(){
+ setPastMode(false);
  autosave.reset();
  draftId=null;issuedSnapshot=undefined;el('form').reset();el('date').value=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo'}).format(new Date());el('number').value='';el('permanent').value='';window.receiptSession.applyIssuer();showView('input');render();status('新しい領収書を作成します。');el('recipient').focus();
 }
 function openRecord(item){
+ setPastMode(false);
  autosave.reset();
  issuedSnapshot=undefined;ids.forEach(id=>el(id).value=(id==='amount'?(item.data.grossAmount??item.data.amount):item.data[id])??({honorific:'御中',seal:'hide',sealName:'',sealShape:'round',sealFont:'mincho',signatureMode:'unsigned'}[id]||''));window.receiptSession.applyIssuer();draftId=item.kind==='draft'?item.id:null;el('number').value='';el('permanent').value='';showView('input');render();autosave.reset(item.kind==='draft');status(item.kind==='issued'?'内容を複製しました。元の発行記録は変更されません。':'下書きを読み込みました。');window.scrollTo(0,0);
 }
-window.documentEditor={newDocument,openDraft:record=>openRecord(record)};
+window.documentEditor={newDocument,openDraft:record=>openRecord(record),addPast:beginPast};
 el('new').onclick=newDocument;
 
 async function openReceiptPdf(){
+if(pastMode){await addPastRecord();return;}
 if(!valid())return;showView('preview');render();
 const button=el('print-preview'),link=el('pdf-download');if(button.disabled)return;
 let snapshot=JSON.stringify(data());
@@ -144,4 +194,4 @@ document.querySelector('[role="tablist"]').addEventListener('keydown',e=>{if(!['
 ['seal','sealName','sealShape','sealFont'].forEach(id=>el(id).addEventListener('input',()=>{render();el('seal-status').textContent=''}));
 el('load-certificate').onclick=loadReceiptCertificate;el('clear-certificate').onclick=forgetReceiptCertificate;el('signatureMode').addEventListener('input',render);
 render();renderHistory();
-</script><script src="mobile.js"></script><script src="../assets/vendor/libphonenumber-min-1.13.15.js"></script><script src="../assets/format-phone.js"></script><script type="module" src="../assets/document-start.js?v=drafts-20261205"></script><script type="module" src="session.js?v=receipt-shared-20261205"></script><script type="module" src="past-receipt.js?v=1"></script></html>
+</script><script src="mobile.js"></script><script src="../assets/vendor/libphonenumber-min-1.13.15.js"></script><script src="../assets/format-phone.js"></script><script type="module" src="../assets/document-start.js?v=drafts-20261205"></script><script type="module" src="session.js?v=shared-past-editor-1"></script><script type="module" src="past-receipt.js?v=shared-editor-1"></script></html>
