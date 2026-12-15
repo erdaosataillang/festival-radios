@@ -61,3 +61,8 @@ urakata-account [hidden], .urakata-profile-dialog [hidden] { display:none!import
 }
 @media (prefers-reduced-motion:reduce) { dialog.urakata-profile-dialog[open] { animation:none; } }
 @media print { urakata-account,dialog.urakata-profile-dialog { display:none!important; } }
+
+.urakata-profile-dialog .account-google-action {
+ display:block; margin:10px 0 14px; color:inherit; font-size:13px; text-align:center; text-decoration:underline; text-underline-offset:3px;
+}
+.urakata-profile-dialog .account-google-action[hidden] { display:none; }

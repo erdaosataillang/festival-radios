@@ -17,6 +17,7 @@ class UrakataAccount extends HTMLElement {
       <strong class="account-name">未ログイン</strong>
       <p class="account-subtitle">裏方アカウント</p>
       <a class="account-main-action" href="https://lmc-mobile.sorairosystem.com/mypage.html" hidden>マイページを開く</a>
+      <a class="account-google-action" href="https://account.urakatabu.com/" target="_blank" rel="noopener" hidden>Googleアカウント連携</a>
       <button class="account-session-action" type="button">ログイン</button>
     </div>`;
     document.body.append(this.dialog);
@@ -51,6 +52,7 @@ class UrakataAccount extends HTMLElement {
   setProfile(profile, {login,logout}) {
     this.dialog.querySelector('.account-name').textContent = profile?.name ? profile.name + ' さん' : '未ログイン';
     this.dialog.querySelector('.account-main-action').hidden = !profile;
+    this.dialog.querySelector('.account-google-action').hidden = !profile;
     this.dialog.querySelector('.account-session-action').textContent = profile ? 'ログアウト' : 'ログイン';
     this.dialog.classList.toggle('signed-in', Boolean(profile));
     this.action = profile ? logout : login;
