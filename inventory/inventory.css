@@ -237,7 +237,7 @@ body > .app-header { justify-content: flex-start; gap: .8rem; }
 #manual-status:empty, .manual-actions:not(:has(> :not([hidden]))) { display: none; }
 .manual-actions { align-items: center; }
 
-.equipment-actions { padding: .5rem .95rem; border-top: 1px solid #e8ecf2; background: #fafbfc; }
+.equipment-actions { display: flex; flex-wrap: wrap; gap: .5rem; padding: .5rem .95rem; border-top: 1px solid #e8ecf2; background: #fafbfc; }
 #increase-form { display: grid; gap: .85rem; padding: 1rem; }
 #increase-form :is(h2,p) { margin: 0; }
 #increase-form .actions { justify-content: flex-end; }

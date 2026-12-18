@@ -10,8 +10,8 @@
  <link rel="stylesheet" href="../assets/astryx-ui.css?v=2">
  <link rel="stylesheet" href="../assets/account-header.css?v=lmc-dialog-1">
  <link rel="stylesheet" href="../assets/auth-gate.css?v=account-check-20261208">
- <link rel="stylesheet" href="./inventory.css?v=specs-1">
- <script type="module" src="./inventory.js?v=specs-1"></script>
+ <link rel="stylesheet" href="./inventory.css?v=shared-1">
+ <script type="module" src="./inventory.js?v=shared-1"></script>
 </head>
 <body>
  <header class="app-header"><a href="../" class="brand"><img src="../assets/urakata_logo.svg" alt="" width="28" height="28">裏方部 アプリ</a><span class="header-divider" aria-hidden="true"></span><strong>在庫管理</strong><urakata-account></urakata-account></header>
@@ -60,12 +60,12 @@
     </div>
     <div class="field-pair">
      <label>消費電力（W）<input id="power-watts" type="number" min="0" max="1000000" step="any" inputmode="decimal"></label>
-     <label>IPアドレス<input id="ip-address" type="text" maxlength="45" spellcheck="false" autocapitalize="off" placeholder="IPv4 / IPv6"></label>
+     <label id="ip-field">IPアドレス<input id="ip-address" type="text" maxlength="45" spellcheck="false" autocapitalize="off" placeholder="IPv4 / IPv6"></label>
     </div>
-    <label>シリアルナンバー<input id="serial-number" type="text" maxlength="120" spellcheck="false" autocapitalize="off"></label>
+    <label id="serial-field">シリアルナンバー<input id="serial-number" type="text" maxlength="120" spellcheck="false" autocapitalize="off"></label>
    </div>
-   <label>照合状況<select id="review-status"><option value="pending_review">確認待ち</option><option value="matched">確認済み</option></select></label>
-   <label>備考<textarea id="notes" maxlength="1000" rows="3"></textarea></label>
+   <label id="review-field">照合状況<select id="review-status"><option value="pending_review">確認待ち</option><option value="matched">確認済み</option></select></label>
+   <label id="notes-field">備考<textarea id="notes" maxlength="1000" rows="3"></textarea></label>
    <details id="photo-details">
     <summary>機材写真</summary>
     <div class="photo-edit">
@@ -87,6 +87,7 @@
    <details id="rental-details">
     <summary>レンタル品目・掲載情報</summary>
     <label id="rental-field">対応するレンタル品目<select id="rental-item"></select></label>
+    <label id="rental-price-field">台帳のレンタル料金（円）<input id="rental-price" type="number" min="0" max="100000000" step="1" inputmode="numeric"></label>
     <section id="rental-reference" class="reference-panel" aria-labelledby="reference-title" hidden>
      <h3 id="reference-title">レンタルページの登録情報</h3>
      <dl id="reference-data"></dl>
