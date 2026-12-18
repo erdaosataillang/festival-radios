@@ -226,3 +226,12 @@ body > .app-header { justify-content: flex-start; gap: .8rem; }
   .genre-tabs { flex-wrap: nowrap; overflow-x: auto; }
   .genre-tabs button { flex: none; }
 }
+.heading-actions, .manual-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.official-ui #workspace #add-unit {
+  color: #fff;
+  background: #272b34;
+  border-color: #272b34;
+}
+.official-ui #workspace #add-unit:hover { background: #414856; }
+#manual-status { margin: 0; font-size: .83rem; color: #4b5563; }
+#manual-status:empty, .manual-actions:not(:has(button:not([hidden]))) { display: none; }

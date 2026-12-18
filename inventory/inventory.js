@@ -191,6 +191,7 @@ function renderRecord(row,rentals){
  if(!rentals&&row.priceYen!=null)info.append(text('p','台帳価格 '+yen.format(row.priceYen),'detail'));
  if(reference?.price)info.append(text('p','掲載料金 '+formatRentalPrice(reference.price),'detail'));
  const notes=rentals?row.reviewNote:row.notes;
+ if(!rentals&&(row.manualUrl||row.manualPdfName))info.append(text('p','マニュアルあり','detail'));
  if(notes)info.append(text('p','備考 '+notes,'row-note'));
  identity.append(info);
  const status=text('div','', 'row-status');
@@ -241,14 +242,26 @@ function renderLegacyChoices(){
  }));
 }
 
-function openEditor(row,rentals){
- const editing={row,rentals,legacyIds:new Set(row.legacyEquipmentIds||[])};
+function openEditor(row,rentals,creating=false){
+ const editing={row,rentals,creating,legacyIds:new Set(row.legacyEquipmentIds||[])};
  state.editing=editing;
- el('editor-title').textContent=rentals?rentalName(row):row.name;
+ el('editor-title').textContent=creating?'機材を追加':rentals?rentalName(row):row.name;
  const reason=row.reviewStatus==='pending_review'?reasons[row.reviewReason]:'';
- el('record-summary').textContent=rentals
+ el('record-summary').textContent=creating?'管理番号は登録時に割り振られます。':rentals
   ? [`公開数量 ${quantity(row.rentalQuantityAtImport)}`,reason].filter(Boolean).join(' ／ ')
-  : [row.managementNumber,`旧番号 ${row.legacyNumber}`,row.legacyStatus?`旧台帳の状態 ${row.legacyStatus}`:'',reason].filter(Boolean).join(' ／ ');
+  : [row.managementNumber,row.legacyNumber&&`旧番号 ${row.legacyNumber}`,row.legacyStatus?`旧台帳の状態 ${row.legacyStatus}`:'',reason].filter(Boolean).join(' ／ ');
+ el('unit-identity').hidden=rentals;
+ el('new-category-field').hidden=!creating;
+ el('new-category').value=el('category').value||'A';
+ el('unit-name').required=!rentals;
+ el('unit-name').value=row.name||'';
+ el('unit-maker').value=row.maker||'';
+ el('manual-details').hidden=rentals;
+ el('manual-details').open=!rentals&&!!(row.manualUrl||row.manualPdfName);
+ el('manual-url').value=row.manualUrl||'';
+ el('manual-file').value='';
+ el('download-manual').disabled=false;
+ updateManual();
  el('condition-field').hidden=rentals;
  el('rental-field').hidden=rentals;
  el('legacy-field').hidden=!rentals;
@@ -256,7 +269,7 @@ function openEditor(row,rentals){
  el('photo-details').hidden=rentals;
  el('photo-details').open=false;
  el('rental-details').open=rentals;
- el('genre').value=row.genre||'';
+ el('genre').value=row.genre||(creating?state.genre:'');
  el('genre').placeholder=!rentals&&genreOf(row,false)!=='未分類'?genreOf(row,false):'例：マイク';
  el('price').value=row.priceYen??'';
  el('photo-file').value='';
@@ -274,7 +287,7 @@ function openEditor(row,rentals){
  el('legacy-search').value='';
  if(rentals)renderLegacyChoices();
  el('editor').showModal();
- el('editor-title').focus({preventScroll:true});
+ (creating?el('unit-name'):el('editor-title')).focus({preventScroll:true});
  if(!rentals&&row.hasPhoto)getPhoto(row.id).then(jpeg=>{
   if(state.editing===editing&&editing.photoJpeg===undefined&&el('editor').open)showPhoto(jpeg);
  }).catch(()=>{
@@ -347,13 +360,63 @@ el('remove-photo').onclick=()=>{
 };
 el('rental-item').onchange=()=>showRentalDetails(state.mappingById.get(el('rental-item').value));
 
+function updateManual(){
+ const {row,removeManual}=state.editing;
+ const file=el('manual-file').files[0];
+ const saved=!removeManual&&row.manualPdfName;
+ el('download-manual').hidden=!saved;
+ el('remove-manual').hidden=!(saved||file);
+ el('manual-status').textContent=file?file.name:saved|| (removeManual?'保存するとPDFが外れます。':'');
+}
+
+el('manual-file').onchange=updateManual;
+el('remove-manual').onclick=()=>{
+ el('manual-file').value='';
+ state.editing.removeManual=true;
+ updateManual();
+};
+el('download-manual').onclick=async()=>{
+ const editing=state.editing;
+ const button=el('download-manual');
+ button.disabled=true;
+ try{
+  const {base64,name}=await request('/units/manual/'+encodeURIComponent(editing.row.id));
+  if(state.editing!==editing||!el('editor').open)return;
+  const bytes=Uint8Array.from(atob(base64),character=>character.charCodeAt(0));
+  const url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
+  const link=document.createElement('a');
+  link.href=url;
+  link.download=name;
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),30000);
+ }catch(error){
+  if(state.editing===editing)el('manual-status').textContent=error.message;
+ }finally{
+  if(state.editing===editing)button.disabled=false;
+ }
+};
+
+function encodeManual(file){
+ if(file.size>4*1024*1024||!/\.pdf$/i.test(file.name))throw new Error('4 MB以下のPDFを選んでください。');
+ return new Promise((resolve,reject)=>{
+  const reader=new FileReader();
+  reader.onload=()=>resolve({name:file.name,base64:reader.result.split(',')[1]});
+  reader.onerror=()=>reject(new Error('PDFを読み込めませんでした。'));
+  reader.readAsDataURL(file);
+ });
+}
+
+el('new-category').replaceChildren(...[...el('category').options].filter(option=>option.value).map(option=>option.cloneNode(true)));
+el('add-unit').onclick=()=>openEditor({id:'new-'+crypto.randomUUID(),version:0,reviewStatus:'matched'},false,true);
+
 el('edit-form').onsubmit=async event=>{
  event.preventDefault();
  if(state.saving||state.editing.photoLoading)return;
- const {row,rentals,legacyIds,photoJpeg}=state.editing;
+ const {row,rentals,creating,legacyIds,photoJpeg,removeManual}=state.editing;
  const body={id:row.id,version:row.version,reviewStatus:el('review-status').value,notes:el('notes').value};
  if(rentals)body.legacyEquipmentIds=[...legacyIds];
  else Object.assign(body,{condition:el('condition').value,rentalItemId:el('rental-item').value||null,
+  name:el('unit-name').value,maker:el('unit-maker').value,manualUrl:el('manual-url').value,
   genre:el('genre').value,priceYen:el('price').value===''?null:el('price').valueAsNumber,photoJpeg});
  state.saving=true;
  el('save').disabled=true;
@@ -361,16 +424,34 @@ el('edit-form').onsubmit=async event=>{
  el('dismiss-editor').disabled=true;
  el('edit-status').textContent='';
  try{
-  const {record}=await request(rentals?'/mappings/update':'/units/update',body);
+  if(!rentals){
+   const file=el('manual-file').files[0];
+   if(file)body.manualPdf=await encodeManual(file);
+   else if(removeManual)body.manualPdf=null;
+  }
+  if(creating)body.prefix=el('new-category').value;
+  const path=rentals?'/mappings/update':creating?'/units/create':'/units/update';
+  const {record}=await request(path,body);
   const records=rentals?state.mappings:state.units;
-  records[records.findIndex(item=>item.id===record.id)]=record;
+  const index=records.findIndex(item=>item.id===record.id);
+  if(index<0){
+   records.push(record);
+   records.sort((a,b)=>a.managementNumber.localeCompare(b.managementNumber,'ja',{numeric:true}));
+  }else records[index]=record;
+  if(creating){
+   document.querySelector('[data-view="all"]').click();
+   el('search').value=record.managementNumber;
+   el('category').value='';
+   el('filter-condition').value='';
+   state.genre='';
+  }
   if(rentals)state.mappingById.set(record.id,record);
   else if(photoJpeg!==undefined)photos.set(record.id,Promise.resolve(photoJpeg));
   el('editor').close();
   updateGenreFilter(rentals);
   render();
   if(!focusRecord(record.id))document.querySelector('nav [aria-pressed=true]')?.focus({preventScroll:true});
-  el('result-status').textContent+=' · 保存しました。';
+  el('result-status').textContent+=creating?` · ${record.managementNumber} を登録しました。`:' · 保存しました。';
  }catch(error){el('edit-status').textContent=error.message;}
  finally{state.saving=false;el('save').disabled=false;el('close').disabled=false;el('dismiss-editor').disabled=false;}
 };
