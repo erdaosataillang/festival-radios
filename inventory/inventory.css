@@ -234,4 +234,5 @@ body > .app-header { justify-content: flex-start; gap: .8rem; }
 }
 .official-ui #workspace #add-unit:hover { background: #414856; }
 #manual-status { margin: 0; font-size: .83rem; color: #4b5563; }
-#manual-status:empty, .manual-actions:not(:has(button:not([hidden]))) { display: none; }
+#manual-status:empty, .manual-actions:not(:has(> :not([hidden]))) { display: none; }
+.manual-actions { align-items: center; }

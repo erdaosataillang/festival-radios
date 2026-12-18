@@ -259,6 +259,7 @@ function openEditor(row,rentals,creating=false){
  el('manual-details').hidden=rentals;
  el('manual-details').open=!rentals&&!!(row.manualUrl||row.manualPdfName);
  el('manual-url').value=row.manualUrl||'';
+ updateManualLink();
  el('manual-file').value='';
  el('download-manual').disabled=false;
  updateManual();
@@ -369,6 +370,16 @@ function updateManual(){
  el('manual-status').textContent=file?file.name:saved|| (removeManual?'保存するとPDFが外れます。':'');
 }
 
+function updateManualLink(){
+ const link=el('open-manual-url');
+ let url;
+ try{url=new URL(el('manual-url').value);}catch{}
+ link.hidden=!url||!['https:','http:'].includes(url.protocol)||!!(url.username||url.password);
+ if(link.hidden)link.removeAttribute('href');
+ else link.href=url.href;
+}
+
+el('manual-url').oninput=updateManualLink;
 el('manual-file').onchange=updateManual;
 el('remove-manual').onclick=()=>{
  el('manual-file').value='';
