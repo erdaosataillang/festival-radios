@@ -24,6 +24,12 @@ function positionSvg(x,y,frame=geometry()){
 }
 
 const colors={speakers:'#255a88',instruments:'#326f64',audio:'#47456a',lighting:'#99610e',rigging:'#6b4384',stage:'#5b6472'};
+const susColors=['#804bff','#8cdb65','#77dce5','#ee68c2'];
+
+function susNumber(name){
+ const number=Number(name?.normalize('NFKC').trim().match(/^(\d+)\s*SUS\b/i)?.[1]);
+ return Number.isSafeInteger(number)&&number>0?number:null;
+}
 const tools=Object.create(null);
 const sourceImages=new Map();
 const annotationTools={
@@ -301,7 +307,8 @@ function draw(){
   const tool=toolFor(item.assetId||item.kind);
   const group=svg('g',{tabindex:0,role:'button','aria-label':item.name||tool.label,
    'aria-pressed':String(marked.has(item.id)||groupOf(selected()).includes(item)),class:'equipment-item','data-item':item.id});
-  const body=svg('g',{class:'object-body',fill:item.color??tool.color,color:item.color??tool.color});
+  const color=objectColor(item);
+  const body=svg('g',{class:'object-body',fill:color,color});
   const imported=tool.asset||tool.source;
   const height=imported?90/imported.ratio:item.kind==='annotation-line'||tool.group==='rigging'?10:item.kind==='annotation-text'?textHeight(item):80;
   body.append(svg('rect',{x:-45,y:-height/2,width:90,height,fill:'transparent'}));
@@ -337,6 +344,7 @@ function draw(){
   }else symbol.innerHTML=tool.shape;
   if(item.strokeWeight)for(const line of symbol.querySelectorAll('line,path'))line.setAttribute('stroke-width',item.strokeWeight);
   const label=svg('text',{class:isRigging(item)?'rigging-name':'object-name','pointer-events':isRigging(item)?'bounding-box':'none'});
+  if(item.kind==='sus')label.style.fill=color;
   label.textContent=isRigging(item)?item.name:isAnnotation(item)?'':item.name||tool.label;
   body.append(symbol);group.append(body,label);equipment.append(group);
   poseItem(group,item);
@@ -431,8 +439,9 @@ function addItem(position){
  if(isRigging(item)){
   const suffix=item.kind==='sus'?'SUS':'美術バトン';
   const names=new Set(items.filter(entry=>entry.kind===item.kind).map(entry=>entry.name));
+  const usedNumbers=item.kind==='sus'?new Set([...names].map(susNumber)):null;
   let number=1;
-  while(names.has(number+suffix))number++;
+  while(usedNumbers?usedNumbers.has(number):names.has(number+suffix))number++;
   item.name=number+suffix;
  }
  item.layerId=placementLayer();
@@ -837,6 +846,10 @@ const colorPresets=[
 ];
 const colorDialog=el('object-colors');
 function objectColor(item){
+ if(item.kind==='sus'&&!item.color){
+  const number=susNumber(item.name);
+  if(number)return susColors[(number-1)%susColors.length];
+ }
  return item.color??toolFor(item.assetId||item.kind).color??'#474747';
 }
 function renderColorSwatches(){
@@ -844,7 +857,7 @@ function renderColorSwatches(){
  if(!item)return;
  const current=objectColor(item).toLowerCase();
  const query=el('color-search').value.trim().normalize('NFKC').toLowerCase();
- const diagramColors=[...new Set([current,...items.map(entry=>entry.color?.toLowerCase()).filter(Boolean)])];
+ const diagramColors=[...new Set([current,...items.filter(entry=>entry.color||entry.kind==='sus').map(entry=>objectColor(entry).toLowerCase())])];
  const filter=([name,hex])=>name.toLowerCase().includes(query)||hex.includes(query);
  const used=diagramColors.map(hex=>[colorPresets.find(([,value])=>value===hex)?.[0]??hex,hex]).filter(filter);
  const presets=colorPresets.filter(filter);
