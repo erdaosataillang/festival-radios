@@ -23,11 +23,14 @@ function render(){
  const rentals=state.view==='rental';
  const pending=state.view==='pending';
  el('mapping-filter').hidden=!rentals;
+ el('category-filter').hidden=rentals;
+ const category=el('category').value;
  el('search').placeholder=rentals?'レンタル機材名・カテゴリ・品目ID':'管理番号・旧番号・機材名・メーカー';
  const terms=normalize(el('search').value).trim().split(/\s+/);
  const rows=(rentals?state.mappings:state.units).filter(row=>{
   if(rentals&&el('mapping-status').value!=='all'&&row.reviewStatus!==el('mapping-status').value)return false;
   if(pending&&row.reviewStatus!=='pending_review')return false;
+  if(!rentals&&category&&!row.managementNumber.startsWith(category+'-'))return false;
   const searchable=normalize(rentals?[row.id,rentalName(row)].join(' '):[row.managementNumber,legacyName(row)].join(' '));
   return terms.every(term=>searchable.includes(term));
  });
@@ -36,14 +39,17 @@ function render(){
   const title=rentals?rentalName(row):row.name;
   const description=rentals
    ? `旧台帳 ${quantity(row.legacyQuantity===undefined?row.legacyQuantityAtImport:row.legacyQuantity)} ／ 公開 ${quantity(row.rentalQuantityAtImport)}`
-   : `${row.managementNumber} ／ 旧番号 ${row.legacyNumber} ${row.maker||''}`;
+   : [row.maker,row.legacyNumber&&`旧番号 ${row.legacyNumber}`].filter(Boolean).join(' · ');
   const info=document.createElement('div');
+  if(!rentals)info.append(text('span',row.managementNumber,'management-number'));
   info.append(text('strong',title),text('p',description,'detail'));
   const status=text('div','', 'row-status');
-  if(!rentals)status.append(text('div',conditions[row.condition]||conditions.unverified));
-  status.append(text('div',reviewName(row.reviewStatus),row.reviewStatus==='pending_review'?'pending':'detail'));
+  if(!rentals)status.append(text('span',conditions[row.condition]||conditions.unverified,'chip condition-'+(row.condition||'unverified')));
+  status.append(text('span',reviewName(row.reviewStatus),row.reviewStatus==='pending_review'?'chip pending':'detail'));
   const button=text('button','編集');
   button.type='button';
+  button.className='edit-button';
+  button.dataset.recordId=row.id;
   button.setAttribute('aria-label',(rentals?title:row.managementNumber)+'を編集');
   button.onclick=()=>openEditor(row,rentals);
   item.append(info,status,button);
@@ -118,6 +124,8 @@ el('edit-form').onsubmit=async event=>{
   records[records.findIndex(item=>item.id===record.id)]=record;
   el('editor').close();
   render();
+  const button=[...el('records').querySelectorAll('button')].find(item=>item.dataset.recordId===record.id);
+  (button||document.querySelector('nav [aria-pressed=true]'))?.focus({preventScroll:true});
   el('result-status').textContent+=' · 保存しました。';
  }catch(error){el('edit-status').textContent=error.message;}
  finally{state.saving=false;el('save').disabled=false;el('close').disabled=false;}
@@ -128,6 +136,7 @@ el('condition').replaceChildren(...Object.entries(conditions).map(([value,label]
 el('legacy-search').oninput=renderLegacyChoices;
 el('search').oninput=render;
 el('mapping-status').onchange=render;
+el('category').onchange=render;
 el('reload').onclick=load;
 document.querySelectorAll('[data-view]').forEach(button=>{
  button.onclick=()=>{
