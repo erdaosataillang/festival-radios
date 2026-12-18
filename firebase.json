@@ -76,7 +76,7 @@
           ]
         },
         {
-          "source": "/{invoice,recipt,stage-plan,festival-radios}{,/,/index.html}",
+          "source": "/{invoice,recipt,stage-plan,festival-radios,inventory}{,/,/index.html}",
           "headers": [
             {
               "key": "Cache-Control",

@@ -30,6 +30,12 @@
     "icon": "receipt"
   },
   {
+    "id": "inventory",
+    "title": "在庫管理",
+    "description": "機材を個体別に検索・編集し、照合が必要な品目を確認",
+    "icon": "stage"
+  },
+  {
     "id": "lightingconsole",
     "title": "照明卓",
     "description": "CODE Mini 1000T Proのページ切替・Playback・MIDI設定",

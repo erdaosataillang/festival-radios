@@ -240,4 +240,4 @@ function createHandler({auth,db,Timestamp,webauthn,now=()=>Date.now()}){
   }catch(error){if(error.status)res.status(error.status).json({error:error.message});else{console.error('Receipt API error',{code:error.code});res.status(503).json({error:'処理できませんでした。もう一度お試しください。'});}}
  };
 }
-module.exports={createHandler};
+module.exports={createHandler,hasAdminRole};

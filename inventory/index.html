@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ja" class="official-ui auth-pending" data-astryx-theme="neutral" data-theme="light">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+ <meta name="robots" content="noindex,nofollow">
+ <title>在庫管理 | 裏方部</title>
+ <link rel="stylesheet" href="../assets/vendor/astryx/neutral-0.7.11.css">
+ <link rel="stylesheet" href="../assets/official-theme.css?v=1">
+ <link rel="stylesheet" href="../assets/astryx-ui.css?v=2">
+ <link rel="stylesheet" href="../assets/account-header.css?v=lmc-dialog-1">
+ <link rel="stylesheet" href="../assets/auth-gate.css?v=account-check-20261208">
+ <link rel="stylesheet" href="./inventory.css">
+ <script type="module" src="./inventory.js"></script>
+</head>
+<body>
+ <header><a href="../">アプリ一覧</a><urakata-account></urakata-account></header>
+ <section class="auth-gate" aria-labelledby="login-title">
+  <h1 id="login-title">在庫管理</h1>
+  <div class="auth-state"><p id="auth-status" role="status">ログインを確認しています。</p><div class="auth-progress" aria-hidden="true"></div></div>
+  <button id="login-receipt" class="primary" type="button" disabled>裏方アカウントでログイン</button>
+  <button id="retry-session" type="button" hidden>再試行</button>
+ </section>
+ <main id="workspace" hidden>
+  <div class="heading"><h1>在庫管理</h1><button id="reload" type="button">一覧を更新</button></div>
+  <nav aria-label="台帳の表示">
+   <button data-view="all" aria-pressed="true" type="button">全機材</button>
+   <button data-view="pending" aria-pressed="false" type="button">確認待ちの機材</button>
+   <button data-view="rental" aria-pressed="false" type="button">レンタル品目の照合</button>
+  </nav>
+  <div class="filters">
+   <label>検索<input id="search" type="search" placeholder="管理番号・旧番号・機材名・メーカー"></label>
+   <label id="mapping-filter" hidden>照合状況<select id="mapping-status"><option value="pending_review">確認待ち</option><option value="all">すべて</option><option value="matched">確認済み</option></select></label>
+  </div>
+  <p id="result-status" role="status"></p>
+  <ul id="records"></ul>
+ </main>
+ <dialog id="editor" aria-labelledby="editor-title">
+  <form id="edit-form">
+   <h2 id="editor-title"></h2>
+   <p id="record-summary"></p>
+   <label id="condition-field">機材の状態<select id="condition"></select></label>
+   <label id="rental-field">対応するレンタル品目<select id="rental-item"></select></label>
+   <fieldset id="legacy-field" hidden>
+    <legend>対応する旧台帳の機材</legend>
+    <label>旧番号・機材名で絞り込み<input id="legacy-search" type="search"></label>
+    <div id="legacy-choices"></div>
+   </fieldset>
+   <label>照合状況<select id="review-status"><option value="pending_review">確認待ち</option><option value="matched">確認済み</option></select></label>
+   <label>メモ<textarea id="notes" maxlength="1000" rows="3"></textarea></label>
+   <p id="edit-status" role="alert"></p>
+   <div class="actions"><button id="close" type="button">閉じる</button><button id="save" class="primary" type="submit">保存</button></div>
+  </form>
+ </dialog>
+</body>
+</html>

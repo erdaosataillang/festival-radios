@@ -8,6 +8,11 @@ exports.receiptApi=onRequest({region:'asia-northeast1',memory:'256MiB',timeoutSe
   Timestamp:require('firebase-admin/firestore').Timestamp,
   webauthn:require('@simplewebauthn/server'),
 }));
+exports.inventoryApi=onRequest({region:'asia-northeast1',memory:'256MiB',timeoutSeconds:20,maxInstances:3},require('./inventory-api').createInventoryHandler({
+  auth:require('firebase-admin/auth').getAuth(),
+  db:require('firebase-admin/firestore').getFirestore(),
+  Timestamp:require('firebase-admin/firestore').Timestamp,
+}));
 
 const {onDocumentCreated}=require('firebase-functions/v2/firestore');
 const {defineSecret}=require('firebase-functions/params');

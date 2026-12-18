@@ -12,6 +12,9 @@
     "id": "stage-plan"
   },
   {
+    "id": "inventory"
+  },
+  {
     "id": "lightingconsole",
     "path": "Lightingconsole"
   },

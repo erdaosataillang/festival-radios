@@ -9,11 +9,11 @@ const el=id=>document.getElementById(id);
 let auth, sdk, checking=false;
 const encode=bytes=>btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 
-export async function api(path,body){
+export async function api(path,body,base=apiBase){
  const headers={};
  if(body)headers['Content-Type']='application/json';
  if(path!=='/auth/exchange'&&auth?.currentUser)headers.Authorization='Bearer '+await auth.currentUser.getIdToken();
- const response=await fetch(apiBase+path,{method:body?'POST':'GET',headers,body:body?JSON.stringify(body):undefined,cache:'no-store',signal:AbortSignal.timeout(12000)});
+ const response=await fetch(base+path,{method:body?'POST':'GET',headers,body:body?JSON.stringify(body):undefined,cache:'no-store',signal:AbortSignal.timeout(12000)});
  const data=await response.json().catch(()=>({}));
  if(!response.ok)throw Object.assign(new Error(data.error||'サーバーに接続できませんでした。'),{status:response.status});
  return data;
@@ -34,14 +34,14 @@ async function login(){
   const state=encode(crypto.getRandomValues(new Uint8Array(24)));
   const verifier=encode(crypto.getRandomValues(new Uint8Array(48)));
   const challenge=encode(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)));
-  sessionStorage.setItem(storageKey,JSON.stringify({state,verifier,at:Date.now(),share:location.hash}));
+  sessionStorage.setItem(storageKey,JSON.stringify({state,verifier,at:Date.now(),share:location.hash,returnTo:location.pathname==='/inventory/'?'/inventory/':null}));
   const url=new URL(authorize);
   url.search=new URLSearchParams({response_type:'code',client_id:hosted?'stage-hosted':'stage',redirect_uri:redirect,state,code_challenge:challenge,code_challenge_method:'S256'});
   location.assign(url);
  }catch{status('ログインを開始できませんでした。');}
 }
 
-export function setupSession(onReady,hasChanges){
+export function setupSession(onReady,hasChanges,{profileApi=()=>api('/stage/me')}={}){
  const account=document.querySelector('urakata-account');
  account.setProfile(null,{login});
  el('login-receipt').onclick=login;
@@ -65,9 +65,13 @@ export function setupSession(onReady,hasChanges){
     if(/^#share=[a-f0-9]{64}$/.test(saved.share||''))history.replaceState(null,'',location.pathname+saved.share);
     const {customToken}=await api('/auth/exchange',{code:params.get('auth_code'),codeVerifier:saved.verifier,redirectUri:redirect});
     await sdk.signInWithCustomToken(auth,customToken);
+    if(saved.returnTo==='/inventory/'&&location.origin==='https://app.urakatabu.com'){
+     location.replace('/inventory/');
+     return;
+    }
    }
    if(!auth.currentUser){status('裏方アカウントでログインしてください。');return;}
-   const {profile}=await api('/stage/me');
+   const {profile}=await profileApi();
    account.setProfile(profile,{login,logout:async()=>{
     if(hasChanges()&&!confirm('未保存の変更があります。ログアウトしますか？'))return;
     await sdk.signOut(auth);
