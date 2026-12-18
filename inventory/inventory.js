@@ -5,12 +5,71 @@ const el=id=>document.getElementById(id);
 const conditions={unverified:'未確認',available:'利用可能',loaned:'貸出中',inspection:'点検中',repair:'修理中',retired:'廃棄済み',missing:'所在不明'};
 const reasons={quantity_mismatch:'数量差',rental_quantity_missing:'公開数量未設定',
  match_unconfirmed:'対応先の確認が必要',legacy_match_missing:'旧台帳に対応先なし',rental_match_missing:'公開品目との対応なし'};
-const state={view:'all',units:[],mappings:[],editing:null,saving:false};
+const state={view:'all',units:[],mappings:[],mappingById:new Map(),editing:null,saving:false};
 const normalize=value=>String(value??'').normalize('NFKC').toLowerCase();
 const legacyName=row=>[row.legacyNumber,row.name,row.maker].filter(Boolean).join(' / ');
 const reviewName=status=>status==='matched'?'照合確認済み':'確認待ち';
 const rentalName=row=>[row.rentalModel,row.rentalCategory].filter(Boolean).join(' / ');
 const quantity=value=>value??'未設定';
+const yen=new Intl.NumberFormat('ja-JP',{style:'currency',currency:'JPY'});
+const photos=new Map();
+const mappingFor=row=>state.mappingById.get(row.rentalItemId);
+const genreOf=(row,rentals)=>rentals?row.rentalCategory:row.genre||mappingFor(row)?.rentalCategory||'未分類';
+const photoUrl=jpeg=>'data:image/jpeg;base64,'+jpeg;
+
+function getPhoto(id){
+ if(!photos.has(id)){
+  photos.set(id,request('/units/photo/'+encodeURIComponent(id)).then(data=>data.photoJpeg).catch(error=>{
+   photos.delete(id);
+   throw error;
+  }));
+ }
+ return photos.get(id);
+}
+
+const photoObserver=new IntersectionObserver(entries=>{
+ for(const {target,isIntersecting} of entries){
+  if(!isIntersecting)continue;
+  photoObserver.unobserve(target);
+  getPhoto(target.dataset.unitId).then(jpeg=>{
+   if(jpeg&&target.isConnected){
+    target.src=photoUrl(jpeg);
+    target.hidden=false;
+   }
+  }).catch(()=>{});
+ }
+},{rootMargin:'80px'});
+
+function formatRentalPrice(price){
+ if(!Number.isSafeInteger(price?.amountYen))return '未設定';
+ return yen.format(price.amountYen)+(price.from?'〜':'')+(price.perDay?' / 日':'')+
+  (price.taxIncluded===true?'（税込）':price.taxIncluded===false?'（税別）':'');
+}
+
+function updateGenreFilter(rentals){
+ const select=el('genre-filter');
+ const previous=select.value;
+ const choices=[...new Set((rentals?state.mappings:state.units).map(row=>genreOf(row,rentals)).filter(Boolean))]
+  .sort((a,b)=>a.localeCompare(b,'ja'));
+ select.replaceChildren(new Option('すべてのジャンル',''),...choices.map(genre=>new Option(genre,genre)));
+ if(choices.includes(previous))select.value=previous;
+ if(!rentals)el('genre-options').replaceChildren(...choices.filter(genre=>genre!=='未分類').map(genre=>new Option(genre)));
+}
+
+function showRentalDetails(mapping){
+ const reference=mapping?.rentalReference;
+ const list=el('reference-data');
+ el('rental-reference').hidden=!mapping;
+ list.replaceChildren();
+ if(!mapping)return;
+ const values=[
+  ['掲載名',mapping.rentalModel],['ジャンル',mapping.rentalCategory],
+  ['メーカー',reference?.manufacturer],['掲載料金',formatRentalPrice(reference?.price)],
+  ['掲載数',reference?.quantity==null?'未設定':String(reference.quantity)+(reference.unit||'')],
+  ['説明',reference?.description],
+ ];
+ for(const [label,value] of values)if(value)list.append(text('dt',label),text('dd',value));
+}
 
 function text(tag,value,className){
  const node=document.createElement(tag);
@@ -25,13 +84,16 @@ function render(){
  el('mapping-filter').hidden=!rentals;
  el('category-filter').hidden=rentals;
  const category=el('category').value;
+ const genre=el('genre-filter').value;
  el('search').placeholder=rentals?'レンタル機材名・カテゴリ・品目ID':'管理番号・旧番号・機材名・メーカー';
  const terms=normalize(el('search').value).trim().split(/\s+/);
  const rows=(rentals?state.mappings:state.units).filter(row=>{
   if(rentals&&el('mapping-status').value!=='all'&&row.reviewStatus!==el('mapping-status').value)return false;
   if(pending&&row.reviewStatus!=='pending_review')return false;
   if(!rentals&&category&&!row.managementNumber.startsWith(category+'-'))return false;
-  const searchable=normalize(rentals?[row.id,rentalName(row)].join(' '):[row.managementNumber,legacyName(row)].join(' '));
+  if(genre&&genreOf(row,rentals)!==genre)return false;
+  const searchable=normalize(rentals?[row.id,rentalName(row),row.rentalReference?.manufacturer].join(' '):
+   [row.managementNumber,legacyName(row),genreOf(row,false),row.notes].join(' '));
   return terms.every(term=>searchable.includes(term));
  });
  const items=rows.map(row=>{
@@ -40,9 +102,25 @@ function render(){
   const description=rentals
    ? `旧台帳 ${quantity(row.legacyQuantity===undefined?row.legacyQuantityAtImport:row.legacyQuantity)} ／ 公開 ${quantity(row.rentalQuantityAtImport)}`
    : [row.maker,row.legacyNumber&&`旧番号 ${row.legacyNumber}`].filter(Boolean).join(' · ');
-  const info=document.createElement('div');
+  const identity=text('div','','row-identity');
+  if(!rentals&&row.hasPhoto){
+   const image=document.createElement('img');
+   image.alt='';
+   image.className='row-photo';
+   image.dataset.unitId=row.id;
+   identity.append(image);
+   photoObserver.observe(image);
+  }
+  const info=text('div','','row-details');
   if(!rentals)info.append(text('span',row.managementNumber,'management-number'));
   info.append(text('strong',title),text('p',description,'detail'));
+  if(!rentals)info.append(text('p',genreOf(row,false),'genre-label'));
+  const reference=rentals?row.rentalReference:mappingFor(row)?.rentalReference;
+  if(!rentals&&row.priceYen!=null)info.append(text('p','台帳価格 '+yen.format(row.priceYen),'detail'));
+  if(reference?.price)info.append(text('p','掲載料金 '+formatRentalPrice(reference.price),'detail'));
+  const notes=rentals?row.reviewNote:row.notes;
+  if(notes)info.append(text('p','備考 '+notes,'row-note'));
+  identity.append(info);
   const status=text('div','', 'row-status');
   if(!rentals)status.append(text('span',conditions[row.condition]||conditions.unverified,'chip condition-'+(row.condition||'unverified')));
   status.append(text('span',reviewName(row.reviewStatus),row.reviewStatus==='pending_review'?'chip pending':'detail'));
@@ -52,9 +130,10 @@ function render(){
   button.dataset.recordId=row.id;
   button.setAttribute('aria-label',(rentals?title:row.managementNumber)+'を編集');
   button.onclick=()=>openEditor(row,rentals);
-  item.append(info,status,button);
+  item.append(identity,status,button);
   return item;
  });
+ for(const image of el('records').querySelectorAll('.row-photo'))photoObserver.unobserve(image);
  el('records').replaceChildren(...items);
  el('result-status').textContent=items.length?`${items.length} 件`:'該当する記録がありません。';
 }
@@ -66,6 +145,8 @@ async function load(){
   const {units,mappings}=await request('/records');
   state.units=units.sort((a,b)=>a.managementNumber.localeCompare(b.managementNumber));
   state.mappings=mappings.sort((a,b)=>rentalName(a).localeCompare(rentalName(b),'ja'));
+  state.mappingById=new Map(state.mappings.map(row=>[row.id,row]));
+  updateGenreFilter(state.view==='rental');
   render();
  }catch(error){el('result-status').textContent=error.message;}
  finally{el('reload').disabled=false;}
@@ -87,7 +168,8 @@ function renderLegacyChoices(){
 }
 
 function openEditor(row,rentals){
- state.editing={row,rentals,legacyIds:new Set(row.legacyEquipmentIds||[])};
+ const editing={row,rentals,legacyIds:new Set(row.legacyEquipmentIds||[])};
+ state.editing=editing;
  el('editor-title').textContent=rentals?rentalName(row):row.name;
  const reason=row.reviewStatus==='pending_review'?reasons[row.reviewReason]:'';
  el('record-summary').textContent=rentals
@@ -96,24 +178,105 @@ function openEditor(row,rentals){
  el('condition-field').hidden=rentals;
  el('rental-field').hidden=rentals;
  el('legacy-field').hidden=!rentals;
+ el('unit-details').hidden=rentals;
+ el('genre').value=row.genre||'';
+ el('genre').placeholder=!rentals&&genreOf(row,false)!=='未分類'?genreOf(row,false):'例：マイク';
+ el('price').value=row.priceYen??'';
+ el('photo-file').value='';
+ el('save').disabled=false;
+ el('photo-status').textContent='';
+ showPhoto(null);
+ el('remove-photo').hidden=!(row.hasPhoto&&!rentals);
  el('condition').value=conditions[row.condition]?row.condition:'unverified';
  el('rental-item').replaceChildren(new Option('対応なし',''),...state.mappings.map(mapping=>new Option(rentalName(mapping),mapping.id)));
  el('rental-item').value=row.rentalItemId||'';
+ showRentalDetails(rentals?row:mappingFor(row));
  el('review-status').value=row.reviewStatus==='matched'?'matched':'pending_review';
  el('notes').value=(rentals?row.reviewNote:row.notes)||'';
  el('edit-status').textContent='';
  el('legacy-search').value='';
  if(rentals)renderLegacyChoices();
  el('editor').showModal();
+ if(!rentals&&row.hasPhoto)getPhoto(row.id).then(jpeg=>{
+  if(state.editing===editing&&editing.photoJpeg===undefined&&el('editor').open)showPhoto(jpeg);
+ }).catch(()=>{
+  if(state.editing===editing)el('photo-status').textContent='写真を読み込めませんでした。';
+ });
 }
+
+function showPhoto(jpeg){
+ const image=el('photo-preview');
+ image.hidden=!jpeg;
+ if(jpeg)image.src=photoUrl(jpeg);
+ else image.removeAttribute('src');
+}
+
+async function encodePhoto(file){
+ if(file.size>20*1024*1024)throw new Error('20 MB以下の画像を選んでください。');
+ const url=URL.createObjectURL(file);
+ try{
+  const image=new Image();
+  image.src=url;
+  await image.decode();
+  const scale=Math.min(1,480/Math.max(image.naturalWidth,image.naturalHeight));
+  const canvas=document.createElement('canvas');
+  canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));
+  canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
+  const context=canvas.getContext('2d');
+  context.fillStyle='#fff';
+  context.fillRect(0,0,canvas.width,canvas.height);
+  context.drawImage(image,0,0,canvas.width,canvas.height);
+  for(const quality of [.82,.65,.45]){
+   const jpeg=canvas.toDataURL('image/jpeg',quality).split(',')[1];
+   if(jpeg&&jpeg.length<=160000)return jpeg;
+  }
+  throw new Error('画像を圧縮できませんでした。');
+ }finally{URL.revokeObjectURL(url);}
+}
+
+el('photo-file').onchange=async()=>{
+ const editing=state.editing;
+ const file=el('photo-file').files[0];
+ if(!file)return;
+ editing.photoLoading=true;
+ el('save').disabled=true;
+ el('photo-status').textContent='写真を準備しています。';
+ try{
+  const jpeg=await encodePhoto(file);
+  if(state.editing!==editing||el('photo-file').files[0]!==file)return;
+  editing.photoJpeg=jpeg;
+  showPhoto(jpeg);
+  el('remove-photo').hidden=false;
+  el('photo-status').textContent='';
+ }catch(error){
+  if(state.editing===editing&&el('photo-file').files[0]===file)
+   el('photo-status').textContent=error instanceof DOMException?'読み込める形式の画像を選んでください。':error.message;
+ }finally{
+  if(state.editing===editing&&el('photo-file').files[0]===file){
+   editing.photoLoading=false;
+   el('save').disabled=false;
+  }
+ }
+};
+el('remove-photo').onclick=()=>{
+ state.editing.photoJpeg=null;
+ state.editing.photoLoading=false;
+ el('photo-file').value='';
+ el('photo-status').textContent='';
+ el('save').disabled=state.saving;
+ el('remove-photo').hidden=true;
+ showPhoto(null);
+};
+el('rental-item').onchange=()=>showRentalDetails(state.mappingById.get(el('rental-item').value));
 
 el('edit-form').onsubmit=async event=>{
  event.preventDefault();
- if(state.saving)return;
- const {row,rentals,legacyIds}=state.editing;
+ if(state.saving||state.editing.photoLoading)return;
+ const {row,rentals,legacyIds,photoJpeg}=state.editing;
  const body={id:row.id,version:row.version,reviewStatus:el('review-status').value,notes:el('notes').value};
  if(rentals)body.legacyEquipmentIds=[...legacyIds];
- else Object.assign(body,{condition:el('condition').value,rentalItemId:el('rental-item').value||null});
+ else Object.assign(body,{condition:el('condition').value,rentalItemId:el('rental-item').value||null,
+  genre:el('genre').value,priceYen:el('price').value===''?null:el('price').valueAsNumber,photoJpeg});
  state.saving=true;
  el('save').disabled=true;
  el('close').disabled=true;
@@ -122,7 +285,10 @@ el('edit-form').onsubmit=async event=>{
   const {record}=await request(rentals?'/mappings/update':'/units/update',body);
   const records=rentals?state.mappings:state.units;
   records[records.findIndex(item=>item.id===record.id)]=record;
+  if(rentals)state.mappingById.set(record.id,record);
+  else if(photoJpeg!==undefined)photos.set(record.id,Promise.resolve(photoJpeg));
   el('editor').close();
+  updateGenreFilter(rentals);
   render();
   const button=[...el('records').querySelectorAll('button')].find(item=>item.dataset.recordId===record.id);
   (button||document.querySelector('nav [aria-pressed=true]'))?.focus({preventScroll:true});
@@ -137,10 +303,12 @@ el('legacy-search').oninput=renderLegacyChoices;
 el('search').oninput=render;
 el('mapping-status').onchange=render;
 el('category').onchange=render;
+el('genre-filter').onchange=render;
 el('reload').onclick=load;
 document.querySelectorAll('[data-view]').forEach(button=>{
  button.onclick=()=>{
   state.view=button.dataset.view;
+  updateGenreFilter(state.view==='rental');
   document.querySelectorAll('[data-view]').forEach(tab=>tab.setAttribute('aria-pressed',String(tab===button)));
   render();
  };

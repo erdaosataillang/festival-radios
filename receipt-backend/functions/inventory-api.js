@@ -10,12 +10,21 @@ function view(snapshot,keys){
  const data=snapshot.data();
  const record={id:snapshot.id,version:data.version??0};
  for(const key of keys)if(data[key]!==undefined)record[key]=data[key];
+ if(keys===unitKeys)record.hasPhoto=data.hasPhoto===true;
  return record;
 }
 const unitKeys=['managementNumber','legacyNumber','legacyEquipmentId','legacyUnitIndex','name','maker','legacyStatus',
- 'condition','notes','reviewStatus','reviewReason','rentalItemId','physicalVerificationStatus'];
+ 'condition','notes','reviewStatus','reviewReason','rentalItemId','physicalVerificationStatus','genre','priceYen'];
 const mappingKeys=['rentalItemId','rentalModel','rentalCategory','rentalQuantityAtImport','legacyQuantityAtImport',
- 'legacyEquipmentIds','legacyQuantity','reviewStatus','reviewReason','reviewNote'];
+ 'legacyEquipmentIds','legacyQuantity','reviewStatus','reviewReason','reviewNote','rentalReference'];
+
+function validPhoto(value){
+ if(value===null)return true;
+ if(typeof value!=='string'||value.length>160000||!(/^[A-Za-z0-9+/]+={0,2}$/).test(value))return false;
+ const bytes=Buffer.from(value,'base64');
+ return bytes.length>=4&&bytes[0]===255&&bytes[1]===216&&bytes[2]===255&&
+  bytes[bytes.length-2]===255&&bytes[bytes.length-1]===217;
+}
 
 function createInventoryHandler({auth,db,Timestamp}){
  async function identity(req){
@@ -43,9 +52,15 @@ function createInventoryHandler({auth,db,Timestamp}){
    if(req.method==='OPTIONS'){res.status(204).send('');return;}
    const profile=await identity(req);
    if(req.method==='GET'&&req.path==='/me'){res.json({profile});return;}
+   const photoId=req.path.match(/^\/units\/photo\/([A-Za-z0-9_-]{1,100})$/)?.[1];
+   if(req.method==='GET'&&photoId){
+    const snapshot=await db.doc('equipmentUnits/'+photoId).get();
+    if(!snapshot.exists)fail(404,'台帳の記録が見つかりません。');
+    res.json({photoJpeg:snapshot.get('photoJpeg')??null});return;
+   }
    if(req.method==='GET'&&req.path==='/records'){
     const [units,mappings]=await Promise.all([
-     db.collection('equipmentUnits').limit(1001).get(),
+     db.collection('equipmentUnits').select(...unitKeys,'version','hasPhoto').limit(1001).get(),
      db.collection('equipmentRentalMappings').limit(1001).get(),
     ]);
     if(units.size>1000||mappings.size>1000)fail(503,'一覧の件数が上限を超えています。');
@@ -59,6 +74,9 @@ function createInventoryHandler({auth,db,Timestamp}){
      !['pending_review','matched'].includes(body.reviewStatus)||!cleanText(body.notes,1000))fail(400,'入力内容を確認してください。');
    if(unit&&(!statuses.has(body.condition)||(body.rentalItemId!==null&&!validId(body.rentalItemId))))
     fail(400,'機材の状態とレンタル品目を確認してください。');
+   if(unit&&((body.genre!==undefined&&!cleanText(body.genre,60))||
+     (body.priceYen!==undefined&&body.priceYen!==null&&(!Number.isSafeInteger(body.priceYen)||body.priceYen<0||body.priceYen>100000000))||
+     (body.photoJpeg!==undefined&&!validPhoto(body.photoJpeg))))fail(400,'ジャンル、価格、写真の形式を確認してください。');
    if(!unit&&(!Array.isArray(body.legacyEquipmentIds)||body.legacyEquipmentIds.length>30||
      !body.legacyEquipmentIds.every(validId)))fail(400,'旧台帳の機材を確認してください。');
    const ref=db.doc((unit?'equipmentUnits/':'equipmentRentalMappings/')+body.id);
@@ -71,6 +89,9 @@ function createInventoryHandler({auth,db,Timestamp}){
      if(body.rentalItemId&&!(await transaction.get(db.doc('equipmentRentalMappings/'+body.rentalItemId))).exists)
       fail(400,'レンタル品目が見つかりません。');
      Object.assign(changes,{condition:body.condition,notes:body.notes.trim(),rentalItemId:body.rentalItemId});
+     if(body.genre!==undefined)changes.genre=body.genre.trim()||null;
+     if(body.priceYen!==undefined)changes.priceYen=body.priceYen;
+     if(body.photoJpeg!==undefined)Object.assign(changes,{photoJpeg:body.photoJpeg,hasPhoto:body.photoJpeg!==null});
     }else{
      const ids=[...new Set(body.legacyEquipmentIds)];
      const rows=ids.length?await transaction.getAll(...ids.map(id=>db.doc('equipments/'+id))):[];
@@ -83,6 +104,7 @@ function createInventoryHandler({auth,db,Timestamp}){
     const keys=unit?unitKeys:mappingKeys;
     const response=view(snapshot,keys);
     for(const key of ['version',...keys])if(changes[key]!==undefined)response[key]=changes[key];
+    if(unit&&body.photoJpeg!==undefined)response.hasPhoto=changes.hasPhoto;
     return response;
    });
    res.json({record});
