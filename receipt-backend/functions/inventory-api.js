@@ -3,6 +3,7 @@ const prefixes=new Set(['A','I','C','L','V','P']);
 const maxPdfSize=4*1024*1024;
 const pdfChunkSize=700000;
 const modelKey=value=>value.normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();
+const {isIP}=require('node:net');
 const {hasAdminRole}=require('./receipt-api');
 const origin='https://app.urakatabu.com';
 const statuses=new Set(['unverified','available','loaned','inspection','repair','retired','missing']);
@@ -18,7 +19,7 @@ function view(snapshot,keys){
  return record;
 }
 const unitKeys=['managementNumber','legacyNumber','legacyEquipmentId','legacyUnitIndex','name','maker','legacyStatus',
- 'condition','notes','reviewStatus','reviewReason','rentalItemId','physicalVerificationStatus','genre','priceYen','manualUrl','manualPdfName','manualPdfParts'];
+ 'condition','notes','reviewStatus','reviewReason','rentalItemId','physicalVerificationStatus','genre','priceYen','powerWatts','ipAddress','serialNumber','manualUrl','manualPdfName','manualPdfParts'];
 const mappingKeys=['rentalItemId','rentalModel','rentalCategory','rentalQuantityAtImport','legacyQuantityAtImport',
  'legacyEquipmentIds','legacyQuantity','reviewStatus','reviewReason','reviewNote','rentalReference'];
 
@@ -59,7 +60,7 @@ async function increaseUnits(db,Timestamp,profile,body){
   const now=Timestamp.now();
   const common={condition:'unverified',reviewStatus:source.get('reviewStatus')||'matched',version:1,
    createdAt:now,updatedAt:now,createdBy:profile.id,updatedBy:profile.id,hasPhoto:false,notes:''};
-  for(const key of ['name','maker','genre','priceYen','rentalItemId','manualUrl','reviewReason']){
+  for(const key of ['name','maker','genre','priceYen','powerWatts','rentalItemId','manualUrl','reviewReason']){
    const value=source.get(key);
    if(value!==undefined)common[key]=value;
   }
@@ -149,6 +150,14 @@ function createInventoryHandler({auth,db,Timestamp}){
    if(creating&&!prefixes.has(body.prefix))fail(400,'機材の分類を選んでください。');
    if(unit&&((creating||body.name!==undefined)&&(!cleanText(body.name,120)||!body.name.trim())||
      (creating||body.maker!==undefined)&&!cleanText(body.maker,100)))fail(400,'機材名とメーカーを確認してください。');
+   if(unit&&body.powerWatts!==undefined&&body.powerWatts!==null&&
+      (!Number.isFinite(body.powerWatts)||body.powerWatts<0||body.powerWatts>1000000))
+    fail(400,'消費電力を0〜1,000,000 Wで入力してください。');
+   if(unit&&body.ipAddress!==undefined&&(!cleanText(body.ipAddress,45)||
+      (body.ipAddress.trim()&&!isIP(body.ipAddress.trim()))))
+    fail(400,'IPアドレスをIPv4またはIPv6形式で入力してください。');
+   if(unit&&body.serialNumber!==undefined&&!cleanText(body.serialNumber,120))
+    fail(400,'シリアルナンバーは120文字までです。');
    let manualUrl;
    if(unit&&body.manualUrl!==undefined){
     if(!cleanText(body.manualUrl,2048))fail(400,'マニュアルのURLを確認してください。');
@@ -206,6 +215,9 @@ function createInventoryHandler({auth,db,Timestamp}){
      if(body.maker!==undefined)changes.maker=body.maker.trim();
      if(body.genre!==undefined)changes.genre=body.genre.trim()||null;
      if(body.priceYen!==undefined)changes.priceYen=body.priceYen;
+     if(body.powerWatts!==undefined)changes.powerWatts=body.powerWatts;
+     if(body.ipAddress!==undefined)changes.ipAddress=body.ipAddress.trim()||null;
+     if(body.serialNumber!==undefined)changes.serialNumber=body.serialNumber.trim()||null;
      if(body.photoJpeg!==undefined)Object.assign(changes,{photoJpeg:body.photoJpeg,hasPhoto:body.photoJpeg!==null});
     }else{
      const ids=[...new Set(body.legacyEquipmentIds)];

@@ -100,7 +100,7 @@ function render(){
  const category=el('category').value;
  const condition=el('filter-condition').value;
  const genre=state.genre;
- el('search').placeholder=rentals?'レンタル機材名・カテゴリ・品目ID':'管理番号・旧番号・機材名・メーカー';
+ el('search').placeholder=rentals?'レンタル機材名・カテゴリ・品目ID':'管理番号・機材名・IP・シリアルナンバー';
  const terms=normalize(el('search').value).trim().split(/\s+/);
  const rows=(rentals?state.mappings:state.units).filter(row=>{
   if(rentals&&el('mapping-status').value!=='all'&&row.reviewStatus!==el('mapping-status').value)return false;
@@ -109,7 +109,7 @@ function render(){
   if(!rentals&&condition&&(row.condition||'unverified')!==condition)return false;
   if(genre&&genreOf(row,rentals)!==genre)return false;
   const searchable=normalize(rentals?[row.id,rentalName(row),row.rentalReference?.manufacturer].join(' '):
-   [row.managementNumber,legacyName(row),genreOf(row,false),row.notes].join(' '));
+   [row.managementNumber,legacyName(row),genreOf(row,false),row.ipAddress,row.serialNumber,row.notes].join(' '));
   return terms.every(term=>searchable.includes(term));
  });
  state.visibleRows=rows;
@@ -237,6 +237,10 @@ function renderRecord(row,rentals){
  info.append(text('strong',title),text('p',description,'detail'));
  if(!rentals)info.append(text('p',genreOf(row,false),'genre-label'));
  const reference=rentals?row.rentalReference:mappingFor(row)?.rentalReference;
+ if(!rentals){
+  const specs=[row.powerWatts!=null&&`${row.powerWatts} W`,row.ipAddress&&`IP ${row.ipAddress}`,row.serialNumber&&`S/N ${row.serialNumber}`].filter(Boolean);
+  if(specs.length)info.append(text('p',specs.join(' · '),'detail'));
+ }
  if(!rentals&&row.priceYen!=null)info.append(text('p','台帳価格 '+yen.format(row.priceYen),'detail'));
  if(reference?.price)info.append(text('p','掲載料金 '+formatRentalPrice(reference.price),'detail'));
  const notes=rentals?row.reviewNote:row.notes;
@@ -322,6 +326,9 @@ function openEditor(row,rentals,creating=false){
  el('genre').value=row.genre||(creating?state.genre:'');
  el('genre').placeholder=!rentals&&genreOf(row,false)!=='未分類'?genreOf(row,false):'例：マイク';
  el('price').value=row.priceYen??'';
+ el('power-watts').value=row.powerWatts??'';
+ el('ip-address').value=row.ipAddress||'';
+ el('serial-number').value=row.serialNumber||'';
  el('photo-file').value='';
  el('save').disabled=false;
  el('photo-status').textContent='';
@@ -477,6 +484,8 @@ el('edit-form').onsubmit=async event=>{
  if(rentals)body.legacyEquipmentIds=[...legacyIds];
  else Object.assign(body,{condition:el('condition').value,rentalItemId:el('rental-item').value||null,
   name:el('unit-name').value,maker:el('unit-maker').value,manualUrl:el('manual-url').value,
+  powerWatts:el('power-watts').value===''?null:el('power-watts').valueAsNumber,
+  ipAddress:el('ip-address').value,serialNumber:el('serial-number').value,
   genre:el('genre').value,priceYen:el('price').value===''?null:el('price').valueAsNumber,photoJpeg});
  state.saving=true;
  el('save').disabled=true;
