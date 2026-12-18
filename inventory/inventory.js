@@ -83,7 +83,10 @@ function render(){
  const pending=state.view==='pending';
  el('mapping-filter').hidden=!rentals;
  el('category-filter').hidden=rentals;
+ el('condition-filter').hidden=rentals;
+ el('clear-search').hidden=!el('search').value;
  const category=el('category').value;
+ const condition=el('filter-condition').value;
  const genre=el('genre-filter').value;
  el('search').placeholder=rentals?'レンタル機材名・カテゴリ・品目ID':'管理番号・旧番号・機材名・メーカー';
  const terms=normalize(el('search').value).trim().split(/\s+/);
@@ -91,6 +94,7 @@ function render(){
   if(rentals&&el('mapping-status').value!=='all'&&row.reviewStatus!==el('mapping-status').value)return false;
   if(pending&&row.reviewStatus!=='pending_review')return false;
   if(!rentals&&category&&!row.managementNumber.startsWith(category+'-'))return false;
+  if(!rentals&&condition&&(row.condition||'unverified')!==condition)return false;
   if(genre&&genreOf(row,rentals)!==genre)return false;
   const searchable=normalize(rentals?[row.id,rentalName(row),row.rentalReference?.manufacturer].join(' '):
    [row.managementNumber,legacyName(row),genreOf(row,false),row.notes].join(' '));
@@ -130,6 +134,11 @@ function render(){
   button.dataset.recordId=row.id;
   button.setAttribute('aria-label',(rentals?title:row.managementNumber)+'を編集');
   button.onclick=()=>openEditor(row,rentals);
+  item.onclick=event=>{
+   if(event.target.closest('button')||window.getSelection()?.toString())return;
+   button.focus({preventScroll:true});
+   openEditor(row,rentals);
+  };
   item.append(identity,status,button);
   return item;
  });
@@ -179,6 +188,9 @@ function openEditor(row,rentals){
  el('rental-field').hidden=rentals;
  el('legacy-field').hidden=!rentals;
  el('unit-details').hidden=rentals;
+ el('photo-details').hidden=rentals;
+ el('photo-details').open=false;
+ el('rental-details').open=rentals;
  el('genre').value=row.genre||'';
  el('genre').placeholder=!rentals&&genreOf(row,false)!=='未分類'?genreOf(row,false):'例：マイク';
  el('price').value=row.priceYen??'';
@@ -197,6 +209,7 @@ function openEditor(row,rentals){
  el('legacy-search').value='';
  if(rentals)renderLegacyChoices();
  el('editor').showModal();
+ el('editor-title').focus({preventScroll:true});
  if(!rentals&&row.hasPhoto)getPhoto(row.id).then(jpeg=>{
   if(state.editing===editing&&editing.photoJpeg===undefined&&el('editor').open)showPhoto(jpeg);
  }).catch(()=>{
@@ -280,6 +293,7 @@ el('edit-form').onsubmit=async event=>{
  state.saving=true;
  el('save').disabled=true;
  el('close').disabled=true;
+ el('dismiss-editor').disabled=true;
  el('edit-status').textContent='';
  try{
   const {record}=await request(rentals?'/mappings/update':'/units/update',body);
@@ -294,15 +308,28 @@ el('edit-form').onsubmit=async event=>{
   (button||document.querySelector('nav [aria-pressed=true]'))?.focus({preventScroll:true});
   el('result-status').textContent+=' · 保存しました。';
  }catch(error){el('edit-status').textContent=error.message;}
- finally{state.saving=false;el('save').disabled=false;el('close').disabled=false;}
+ finally{state.saving=false;el('save').disabled=false;el('close').disabled=false;el('dismiss-editor').disabled=false;}
 };
 el('editor').addEventListener('cancel',event=>{if(state.saving)event.preventDefault();});
 el('close').onclick=()=>el('editor').close();
+el('dismiss-editor').onclick=()=>el('editor').close();
 el('condition').replaceChildren(...Object.entries(conditions).map(([value,label])=>new Option(label,value)));
+el('filter-condition').append(...Object.entries(conditions).map(([value,label])=>new Option(label,value)));
 el('legacy-search').oninput=renderLegacyChoices;
 el('search').oninput=render;
+el('search').onkeydown=event=>{
+ if(event.key!=='Enter'||event.isComposing)return;
+ const buttons=el('records').querySelectorAll('.edit-button');
+ if(buttons.length===1){buttons[0].focus();buttons[0].click();}
+};
+el('clear-search').onclick=()=>{
+ el('search').value='';
+ render();
+ el('search').focus();
+};
 el('mapping-status').onchange=render;
 el('category').onchange=render;
+el('filter-condition').onchange=render;
 el('genre-filter').onchange=render;
 el('reload').onclick=load;
 document.querySelectorAll('[data-view]').forEach(button=>{
