@@ -10,8 +10,8 @@
  <link rel="stylesheet" href="../assets/astryx-ui.css?v=2">
  <link rel="stylesheet" href="../assets/account-header.css?v=lmc-dialog-1">
  <link rel="stylesheet" href="../assets/auth-gate.css?v=account-check-20261208">
- <link rel="stylesheet" href="./inventory.css?v=manual-1">
- <script type="module" src="./inventory.js?v=manual-1"></script>
+ <link rel="stylesheet" href="./inventory.css?v=increase-1">
+ <script type="module" src="./inventory.js?v=increase-1"></script>
 </head>
 <body>
  <header class="app-header"><a href="../" class="brand"><img src="../assets/urakata_logo.svg" alt="" width="28" height="28">裏方部 アプリ</a><span class="header-divider" aria-hidden="true"></span><strong>在庫管理</strong><urakata-account></urakata-account></header>
@@ -94,6 +94,15 @@
    </fieldset>
    <p id="edit-status" role="alert"></p>
    <div class="actions"><button id="close" class="secondary" type="button">閉じる</button><button id="save" class="primary" type="submit">保存</button></div>
+  </form>
+ </dialog>
+ <dialog id="increase-dialog" aria-labelledby="increase-title">
+  <form id="increase-form">
+   <h2 id="increase-title">同じ機材を追加</h2>
+   <p id="increase-model"></p>
+   <label>追加する台数<input id="increase-count" type="number" min="1" max="30" step="1" required autofocus></label>
+   <p id="increase-error" role="alert"></p>
+   <div class="actions"><button id="increase-close" type="button" class="secondary">閉じる</button><button id="increase-save" type="submit" class="primary">追加する</button></div>
   </form>
  </dialog>
 </body>

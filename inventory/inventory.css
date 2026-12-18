@@ -93,7 +93,7 @@ body > .app-header { justify-content: flex-start; gap: .8rem; }
 }
 
 /* Match the primary and secondary controls used in the equipment-list workspace. */
-.official-ui :is(#workspace,#editor,.auth-gate) button {
+.official-ui :is(#workspace,#editor,#increase-dialog,.auth-gate) button {
   min-height: 40px;
   padding: .48rem .85rem;
   color: #272b34;
@@ -104,15 +104,15 @@ body > .app-header { justify-content: flex-start; gap: .8rem; }
   font-weight: 600;
   cursor: pointer;
 }
-.official-ui :is(#editor,.auth-gate) button.primary {
+.official-ui :is(#editor,#increase-dialog,.auth-gate) button.primary {
   color: #fff;
   background: #272b34;
   border-color: #272b34;
 }
-.official-ui :is(#workspace,#editor,.auth-gate) button:hover:not(:disabled) { background: #edf0f4; }
-.official-ui :is(#editor,.auth-gate) button.primary:hover:not(:disabled) { background: #414856; }
-.official-ui :is(#workspace,#editor,.auth-gate) button:disabled { opacity: .55; cursor: default; }
-.official-ui :is(#workspace,#editor) :is(button,input,select,textarea,summary):focus-visible {
+.official-ui :is(#workspace,#editor,#increase-dialog,.auth-gate) button:hover:not(:disabled) { background: #edf0f4; }
+.official-ui :is(#editor,#increase-dialog,.auth-gate) button.primary:hover:not(:disabled) { background: #414856; }
+.official-ui :is(#workspace,#editor,#increase-dialog,.auth-gate) button:disabled { opacity: .55; cursor: default; }
+.official-ui :is(#workspace,#editor,#increase-dialog) :is(button,input,select,textarea,summary):focus-visible {
   outline: 2px solid #3158a1;
   outline-offset: 2px;
 }
@@ -160,7 +160,7 @@ body > .app-header { justify-content: flex-start; gap: .8rem; }
 @media (max-width: 560px) {
   nav { padding: .5rem .65rem; }
   .official-ui #workspace nav button { min-height: 44px; padding-inline: .42rem; font-size: .76rem; }
-  .official-ui :is(#workspace,#editor) button { min-height: 44px; }
+  .official-ui :is(#workspace,#editor,#increase-dialog) button { min-height: 44px; }
   .filters { padding-inline: .7rem; }
   #editor[open] { inset: auto 0 0; width: 100%; height: min(91dvh, 54rem); max-width: none; border-radius: 14px 14px 0 0; }
   #edit-form .actions button { flex: 1; }
@@ -236,3 +236,10 @@ body > .app-header { justify-content: flex-start; gap: .8rem; }
 #manual-status { margin: 0; font-size: .83rem; color: #4b5563; }
 #manual-status:empty, .manual-actions:not(:has(> :not([hidden]))) { display: none; }
 .manual-actions { align-items: center; }
+
+.equipment-actions { padding: .5rem .95rem; border-top: 1px solid #e8ecf2; background: #fafbfc; }
+#increase-form { display: grid; gap: .85rem; padding: 1rem; }
+#increase-form :is(h2,p) { margin: 0; }
+#increase-form .actions { justify-content: flex-end; }
+#increase-error { color: #a32626; }
+#increase-error:empty { display: none; }

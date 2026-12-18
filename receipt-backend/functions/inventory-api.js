@@ -30,6 +30,52 @@ function validPhoto(value){
   bytes[bytes.length-2]===255&&bytes[bytes.length-1]===217;
 }
 
+async function increaseUnits(db,Timestamp,profile,body){
+ if(!body||!validId(body.sourceId)||!validId(body.requestId)||!Number.isInteger(body.count)||body.count<1||body.count>30)
+  fail(400,'追加する台数を1〜30台で指定してください。');
+ const units=db.collection('equipmentUnits');
+ const batch=db.doc('equipmentUnitAdditions/'+body.requestId);
+ return db.runTransaction(async transaction=>{
+  const previous=await transaction.get(batch);
+  if(previous.exists){
+   if(previous.get('createdBy')!==profile.id||previous.get('sourceId')!==body.sourceId||
+      previous.get('count')!==body.count)fail(409,'追加内容を確認してやり直してください。');
+   const snapshots=await transaction.getAll(...previous.get('ids').map(id=>units.doc(id)));
+   return snapshots.filter(snapshot=>snapshot.exists).map(snapshot=>view(snapshot,unitKeys));
+  }
+  const source=await transaction.get(units.doc(body.sourceId));
+  if(!source.exists)fail(404,'元の機材が見つかりません。');
+  const match=source.get('managementNumber')?.match(/^([AICLVP])-(\d+)-\d+$/);
+  if(!match)fail(400,'元の機材の管理番号を確認してください。');
+  const [,prefix,group]=match;
+  const stem=prefix+'-'+group+'-';
+  const counter=db.doc('equipmentUnitSequences/'+prefix);
+  const [sequence,existing]=await Promise.all([
+   transaction.get(counter),
+   transaction.get(units.orderBy('managementNumber').startAt(stem).endAt(stem+'\uf8ff').select('managementNumber')),
+  ]);
+  const lastIndex=Math.max(0,...existing.docs.map(doc=>Number(doc.get('managementNumber').slice(stem.length)))
+   .filter(Number.isSafeInteger));
+  const now=Timestamp.now();
+  const common={condition:'unverified',reviewStatus:source.get('reviewStatus')||'matched',version:1,
+   createdAt:now,updatedAt:now,createdBy:profile.id,updatedBy:profile.id,hasPhoto:false,notes:''};
+  for(const key of ['name','maker','genre','priceYen','rentalItemId','manualUrl','reviewReason']){
+   const value=source.get(key);
+   if(value!==undefined)common[key]=value;
+  }
+  const records=[];
+  for(let offset=1;offset<=body.count;offset++){
+   const ref=units.doc();
+   const record={...common,managementNumber:stem+(lastIndex+offset)};
+   transaction.create(ref,record);
+   records.push(view({id:ref.id,data:()=>record},unitKeys));
+  }
+  transaction.set(counter,{lastGroup:Math.max(Number(group),sequence.get('lastGroup')||0)});
+  transaction.create(batch,{createdBy:profile.id,sourceId:body.sourceId,count:body.count,createdAt:now,ids:records.map(row=>row.id)});
+  return records;
+ });
+}
+
 function createInventoryHandler({auth,db,Timestamp}){
  async function identity(req){
   const token=req.get('authorization')?.match(/^Bearer (\S+)$/i)?.[1];
@@ -83,6 +129,9 @@ function createInventoryHandler({auth,db,Timestamp}){
     if(units.size>1000||mappings.size>1000)fail(503,'一覧の件数が上限を超えています。');
     res.json({units:units.docs.map(s=>view(s,unitKeys)),mappings:mappings.docs.map(s=>view(s,mappingKeys))});
     return;
+   }
+   if(req.method==='POST'&&req.path==='/units/increase'){
+    res.json({records:await increaseUnits(db,Timestamp,profile,req.body)});return;
    }
    const creating=req.path==='/units/create';
    const unit=creating||req.path==='/units/update';

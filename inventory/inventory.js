@@ -146,7 +146,12 @@ function renderGroupedUnits(rows){
    summary.append(identity,text('span',`${units.length} 台`,'equipment-count'));
    const records=text('ul','','equipment-units');
    records.append(...units.map(row=>renderRecord(row,false)));
-   details.append(summary,records);
+   const add=text('button','同じ機材を追加');
+   add.type='button';
+   add.onclick=()=>openIncrease(units[0],key);
+   const actions=text('div','','equipment-actions');
+   actions.append(add);
+   details.append(summary,records,actions);
    details.open=state.openGroups.has(key)||units.some(row=>normalize(row.managementNumber)===search);
    summary.onclick=()=>{
     if(details.open)state.openGroups.delete(key);
@@ -159,6 +164,50 @@ function renderGroupedUnits(rows){
   return section;
  });
 }
+
+let increase;
+function openIncrease(source,key){
+ increase={source,key,saving:false};
+ el('increase-model').textContent=[source.name,source.maker,source.managementNumber].filter(Boolean).join(' ／ ');
+ el('increase-count').value=1;
+ el('increase-error').textContent='';
+ el('increase-dialog').showModal();
+ el('increase-count').select();
+}
+
+el('increase-close').onclick=()=>el('increase-dialog').close();
+el('increase-dialog').addEventListener('cancel',event=>{if(increase.saving)event.preventDefault();});
+el('increase-form').onsubmit=async event=>{
+ event.preventDefault();
+ if(increase.saving)return;
+ const input=el('increase-count');
+ const count=input.valueAsNumber;
+ if(increase.count!==count){
+  increase.count=count;
+  increase.requestId=crypto.randomUUID();
+ }
+ const save=el('increase-save');
+ const close=el('increase-close');
+ increase.saving=input.disabled=save.disabled=close.disabled=true;
+ el('increase-error').textContent='';
+ try{
+  const {records}=await request('/units/increase',{sourceId:increase.source.id,requestId:increase.requestId,count});
+  const known=new Set(state.units.map(row=>row.id));
+  state.units.push(...records.filter(row=>!known.has(row.id)));
+  state.units.sort((a,b)=>a.managementNumber.localeCompare(b.managementNumber,'ja',{numeric:true}));
+  state.openGroups.add(increase.key);
+  el('increase-dialog').close();
+  if(state.view!=='all')document.querySelector('[data-view="all"]').click();
+  el('filter-condition').value='';
+  el('search').value='';
+  render();
+  if(records.length)focusRecord(records[0].id);
+  const numbers=records.length===1?records[0].managementNumber:
+   records.length?records[0].managementNumber+' 〜 '+records.at(-1).managementNumber:'';
+  el('result-status').textContent+=` · ${records.length} 台追加しました${numbers?'（'+numbers+'）':''}。`;
+ }catch(error){el('increase-error').textContent=error.message;}
+ finally{increase.saving=input.disabled=save.disabled=close.disabled=false;}
+};
 
 function focusRecord(id){
  const button=[...el('records').querySelectorAll('.edit-button')].find(item=>item.dataset.recordId===id);
@@ -500,4 +549,4 @@ document.querySelectorAll('[data-view]').forEach(button=>{
 setupSession(()=>{
  el('workspace').hidden=false;
  load();
-},()=>el('editor').open,{profileApi:()=>request('/me')});
+},()=>el('editor').open||el('increase-dialog').open,{profileApi:()=>request('/me')});
