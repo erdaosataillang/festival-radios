@@ -4,6 +4,7 @@ const maxPdfSize=4*1024*1024;
 const pdfChunkSize=700000;
 const modelKey=value=>value.normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();
 const {isIP}=require('node:net');
+const {rentalTags}=require('./rental-tags');
 const {hasAdminRole}=require('./receipt-api');
 const origin='https://app.urakatabu.com';
 const statuses=new Set(['unverified','available','loaned','inspection','repair','retired','missing']);
@@ -22,7 +23,7 @@ function view(snapshot,keys){
  return record;
 }
 const unitKeys=['managementNumber','legacyNumber','legacyEquipmentId','legacyUnitIndex','name','maker','legacyStatus',
- 'condition','notes','reviewStatus','reviewReason','rentalItemId','physicalVerificationStatus','genre','priceYen','rentalPriceYen','powerWatts','ipAddress','serialNumber','manualUrl','manualPdfName','manualPdfParts'];
+ 'condition','notes','reviewStatus','reviewReason','rentalItemId','physicalVerificationStatus','genre','tags','priceYen','rentalPriceYen','powerWatts','ipAddress','serialNumber','manualUrl','manualPdfName','manualPdfParts'];
 const mappingKeys=['rentalItemId','rentalModel','rentalCategory','rentalQuantityAtImport','legacyQuantityAtImport',
  'legacyEquipmentIds','legacyQuantity','reviewStatus','reviewReason','reviewNote','rentalReference'];
 
@@ -63,7 +64,7 @@ async function increaseUnits(db,Timestamp,profile,body){
   const now=Timestamp.now();
   const common={condition:'unverified',reviewStatus:source.get('reviewStatus')||'matched',version:1,
    createdAt:now,updatedAt:now,createdBy:profile.id,updatedBy:profile.id,hasPhoto:false,notes:''};
-  for(const key of ['name','maker','genre','priceYen','rentalPriceYen','powerWatts','rentalItemId','manualUrl','reviewReason']){
+  for(const key of ['name','maker','genre','tags','priceYen','rentalPriceYen','powerWatts','rentalItemId','manualUrl','reviewReason']){
    const value=source.get(key);
    if(value!==undefined)common[key]=value;
   }
@@ -80,6 +81,13 @@ async function increaseUnits(db,Timestamp,profile,body){
   transaction.create(batch,{createdBy:profile.id,sourceId:body.sourceId,count:body.count,createdAt:now,ids:records.map(row=>row.id)});
   return records;
  });
+}
+
+function applyTags(existing,patch){
+ const tags=new Set(Array.isArray(existing)?existing:[]);
+ for(const tag of patch.remove)tags.delete(tag);
+ for(const tag of patch.add)tags.add(tag);
+ return [...tags];
 }
 
 function createInventoryHandler({auth,db,Timestamp}){
@@ -132,13 +140,14 @@ function createInventoryHandler({auth,db,Timestamp}){
     res.json(result);return;
    }
    if(req.method==='GET'&&req.path==='/records'){
-    const [units,mappings]=await Promise.all([
+    const [units,mappings,tagCatalog]=await Promise.all([
      db.collection('equipmentUnits').select(...unitKeys,'version','hasPhoto','photoSharedId','archivedAt').get(),
      db.collection('equipmentRentalMappings').limit(1001).get(),
+     rentalTags(),
     ]);
     const active=units.docs.filter(snapshot=>!snapshot.get('archivedAt'));
     if(active.length>1000||mappings.size>1000)fail(503,'一覧の件数が上限を超えています。');
-    res.json({units:active.map(s=>view(s,unitKeys)),mappings:mappings.docs.map(s=>view(s,mappingKeys))});
+    res.json({units:active.map(s=>view(s,unitKeys)),mappings:mappings.docs.map(s=>view(s,mappingKeys)),tagCatalog});
     return;
    }
    if(req.method==='POST'&&req.path==='/units/remove'){
@@ -185,6 +194,19 @@ function createInventoryHandler({auth,db,Timestamp}){
     fail(400,'IPアドレスをIPv4またはIPv6形式で入力してください。');
    if(unit&&body.serialNumber!==undefined&&!cleanText(body.serialNumber,120))
     fail(400,'シリアルナンバーは120文字までです。');
+   const tagPatch=unit?body.tagPatch:undefined;
+   if(tagPatch!==undefined){
+    const validTags=tags=>Array.isArray(tags)&&tags.length<=100&&
+     tags.every(tag=>typeof tag==='string'&&tag.length>0&&tag.length<=80)&&new Set(tags).size===tags.length;
+    if(!tagPatch||!validTags(tagPatch.add)||!validTags(tagPatch.remove)||
+       tagPatch.add.some(tag=>tagPatch.remove.includes(tag)))fail(400,'機材タグを確認してください。');
+    if(tagPatch.add.length){
+     const catalog=await rentalTags();
+     if(!catalog)fail(503,'レンタルのタグを読み込めません。時間をおいてやり直してください。');
+     const available=new Set(catalog.tags);
+     if(tagPatch.add.some(tag=>!available.has(tag)))fail(400,'レンタルに登録されているタグを選んでください。');
+    }
+   }
    let manualUrl;
    if(unit&&body.manualUrl!==undefined){
     if(!cleanText(body.manualUrl,2048))fail(400,'マニュアルのURLを確認してください。');
@@ -249,9 +271,11 @@ function createInventoryHandler({auth,db,Timestamp}){
      }
      return snapshots.map((snapshot,index)=>{
       const version=members[index].version+1;
-      transaction.update(snapshot.ref,{...changes,version});
+      const unitChanges={...changes,version};
+      if(tagPatch)unitChanges.tags=applyTags(snapshot.get('tags'),tagPatch);
+      transaction.update(snapshot.ref,unitChanges);
       const record=view(snapshot,unitKeys);
-      for(const key of unitKeys)if(changes[key]!==undefined)record[key]=changes[key];
+      for(const key of unitKeys)if(unitChanges[key]!==undefined)record[key]=unitChanges[key];
       if(body.photoJpeg!==undefined)Object.assign(record,{hasPhoto:!!photo,hasSharedPhoto:!!photo});
       return {...record,version};
      });
@@ -295,6 +319,7 @@ function createInventoryHandler({auth,db,Timestamp}){
      if(body.name!==undefined)changes.name=body.name.trim();
      if(body.maker!==undefined)changes.maker=body.maker.trim();
      if(body.genre!==undefined)changes.genre=body.genre.trim()||null;
+     if(tagPatch)changes.tags=applyTags(snapshot.get('tags'),tagPatch);
      if(body.priceYen!==undefined)changes.priceYen=body.priceYen;
      if(body.rentalPriceYen!==undefined)changes.rentalPriceYen=body.rentalPriceYen;
      if(body.powerWatts!==undefined)changes.powerWatts=body.powerWatts;

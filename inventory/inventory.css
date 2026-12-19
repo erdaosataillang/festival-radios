@@ -254,3 +254,11 @@ body > .app-header { justify-content: flex-start; gap: .8rem; }
 #remove-confirmation h3 { margin: 0; font-size: .95rem; }
 #remove-confirmation p { margin: .4rem 0; }
 .remove-actions { display: flex; justify-content: flex-end; gap: .5rem; }
+
+.tag-filter { display: flex; align-items: center; gap: .6rem; padding: .35rem .95rem 0; }
+.tag-filter select { width: auto; max-width: 100%; padding: .35rem .65rem; }
+.inventory-tag { display: inline-block; margin: .1rem .15rem; padding: .15rem .45rem; border-radius: 999px; background: #edf0f4; font-size: .75rem; color: #414856; }
+.tag-options { display: flex; flex-wrap: wrap; gap: .35rem .5rem; }
+.tag-options .tag-option { display: flex; align-items: center; gap: .35rem; padding: .25rem .5rem; border: 1px solid #e0e3e9; border-radius: 6px; }
+#edit-form .tag-option input { width: auto; min-height: auto; margin: 0; }
+#inherited-tags { color: #4b5563; font-size: .85rem; margin: 0; }

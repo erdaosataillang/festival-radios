@@ -5,7 +5,7 @@ const el=id=>document.getElementById(id);
 const conditions={unverified:'未確認',available:'利用可能',loaned:'貸出中',inspection:'点検中',repair:'修理中',retired:'廃棄済み',missing:'所在不明'};
 const reasons={quantity_mismatch:'数量差',rental_quantity_missing:'公開数量未設定',
  match_unconfirmed:'対応先の確認が必要',legacy_match_missing:'旧台帳に対応先なし',rental_match_missing:'公開品目との対応なし'};
-const state={view:'all',genre:'',openGroups:new Set(),visibleRows:[],units:[],mappings:[],mappingById:new Map(),editing:null,saving:false};
+const state={view:'all',genre:'',openGroups:new Set(),visibleRows:[],units:[],mappings:[],mappingById:new Map(),tagCatalog:null,editing:null,saving:false};
 const normalize=value=>String(value??'').normalize('NFKC').toLowerCase();
 const legacyName=row=>[row.legacyNumber,row.name,row.maker].filter(Boolean).join(' / ');
 const reviewName=status=>status==='matched'?'照合確認済み':'確認待ち';
@@ -15,6 +15,28 @@ const yen=new Intl.NumberFormat('ja-JP',{style:'currency',currency:'JPY'});
 const photos=new Map();
 const mappingFor=row=>state.mappingById.get(row.rentalItemId);
 const genreOf=(row,rentals)=>(rentals?row.rentalCategory:row.genre||mappingFor(row)?.rentalCategory)?.trim()||'未分類';
+function catalogTags(row,rentals=false){
+ const mapping=rentals?row:mappingFor(row);
+ if(!mapping)return [];
+ const id=mapping.rentalItemId||mapping.id;
+ const items=state.tagCatalog?.items;
+ return items&&Object.hasOwn(items,id)?items[id]:[];
+}
+
+function tagsOf(row,rentals=false){
+ return [...new Set([...catalogTags(row,rentals),...(rentals?[]:row.tags||[])])];
+}
+
+function refreshTagFilter(){
+ const select=el('tag-filter');
+ const previous=select.value;
+ const choices=[...new Set([...state.units.flatMap(row=>tagsOf(row)),...state.mappings.flatMap(row=>tagsOf(row,true))])]
+  .sort((a,b)=>a.localeCompare(b,'ja'));
+ select.replaceChildren(new Option('すべてのタグ',''),...choices.map(tag=>new Option(tag)));
+ if(choices.includes(previous))select.value=previous;
+ el('tag-filter-field').hidden=!choices.length;
+}
+
 const photoUrl=jpeg=>'data:image/jpeg;base64,'+jpeg;
 
 function getPhoto(id){
@@ -100,6 +122,7 @@ function render(){
  const category=el('category').value;
  const condition=el('filter-condition').value;
  const genre=state.genre;
+ const tag=el('tag-filter').value;
  el('search').placeholder=rentals?'レンタル機材名・カテゴリ・品目ID':'管理番号・機材名・IP・シリアルナンバー';
  const terms=normalize(el('search').value).trim().split(/\s+/);
  const rows=(rentals?state.mappings:state.units).filter(row=>{
@@ -108,9 +131,12 @@ function render(){
   if(!rentals&&category&&!row.managementNumber.startsWith(category+'-'))return false;
   if(!rentals&&condition&&(row.condition||'unverified')!==condition)return false;
   if(genre&&genreOf(row,rentals)!==genre)return false;
+  const tags=tagsOf(row,rentals);
+  if(tag&&!tags.includes(tag))return false;
   const searchable=normalize(rentals?[row.id,rentalName(row),row.rentalReference?.manufacturer].join(' '):
    [row.managementNumber,legacyName(row),genreOf(row,false),row.ipAddress,row.serialNumber,row.notes].join(' '));
-  return terms.every(term=>searchable.includes(term));
+  const searchableTags=normalize(tags.join(' '));
+  return terms.every(term=>searchable.includes(term)||searchableTags.includes(term));
  });
  state.visibleRows=rows;
  const items=rentals?rows.map(row=>renderRecord(row,true)):renderGroupedUnits(rows);
@@ -161,7 +187,6 @@ function renderGroupedUnits(rows){
   const groups=text('ul','','equipment-groups');
   for(const [key,units] of models){
    const members=allGroups.get(key);
-   const sharedPhoto=members.length>1;
    const group=text('li','','equipment-group');
    const details=document.createElement('details');
    const summary=text('summary','','equipment-summary');
@@ -169,12 +194,14 @@ function renderGroupedUnits(rows){
    identity.append(text('strong',units[0].name||'名称未設定'));
    if(units[0].maker)identity.append(text('span',units[0].maker,'detail'));
    const label=text('span','','equipment-label');
-   const photo=sharedPhoto&&groupPhoto(members);
+   const photo=groupPhoto(members);
    if(photo)label.append(photoThumbnail(photo));
+   const tags=[...new Set(members.flatMap(row=>tagsOf(row)))];
+   for(const tag of tags)identity.append(text('span','#'+tag,'inventory-tag'));
    label.append(identity);
    summary.append(label,text('span',`${units.length} 台`,'equipment-count'));
    const records=text('ul','','equipment-units');
-   records.append(...units.map(row=>renderRecord(row,false,!sharedPhoto)));
+   records.append(...units.map(row=>renderRecord(row,false)));
    const add=text('button','同じ機材を追加');
    add.type='button';
    add.onclick=()=>openIncrease(units[0],key);
@@ -234,6 +261,7 @@ el('increase-form').onsubmit=async event=>{
   el('increase-dialog').close();
   if(state.view!=='all')document.querySelector('[data-view="all"]').click();
   el('filter-condition').value='';
+  el('tag-filter').value='';
   el('search').value='';
   render();
   if(records.length)focusRecord(records[0].id);
@@ -252,14 +280,13 @@ function focusRecord(id){
  return button;
 }
 
-function renderRecord(row,rentals,showUnitPhoto=true){
+function renderRecord(row,rentals){
  const item=text('li','','row');
  const title=rentals?rentalName(row):row.name;
  const description=rentals
   ? `旧台帳 ${quantity(row.legacyQuantity===undefined?row.legacyQuantityAtImport:row.legacyQuantity)} ／ 公開 ${quantity(row.rentalQuantityAtImport)}`
   : [row.maker,row.legacyNumber&&`旧番号 ${row.legacyNumber}`].filter(Boolean).join(' · ');
  const identity=text('div','','row-identity');
- if(!rentals&&showUnitPhoto&&row.hasPhoto)identity.append(photoThumbnail(row));
  const info=text('div','','row-details');
  if(!rentals)info.append(text('span',row.managementNumber,'management-number'));
  info.append(text('strong',title),text('p',description,'detail'));
@@ -271,6 +298,7 @@ function renderRecord(row,rentals,showUnitPhoto=true){
  }
  if(!rentals&&row.priceYen!=null)info.append(text('p','台帳価格 '+yen.format(row.priceYen),'detail'));
  if(!rentals&&row.rentalPriceYen!=null)info.append(text('p','台帳のレンタル料金 '+yen.format(row.rentalPriceYen),'detail'));
+ if(rentals)for(const tag of tagsOf(row,true))info.append(text('span','#'+tag,'inventory-tag'));
  if(reference?.price)info.append(text('p','掲載料金 '+formatRentalPrice(reference.price),'detail'));
  const notes=rentals?row.reviewNote:row.notes;
  if(!rentals&&(row.manualUrl||row.manualPdfName))info.append(text('p','マニュアルあり','detail'));
@@ -299,10 +327,12 @@ async function load(){
  el('reload').disabled=true;
  el('result-status').textContent='台帳を読み込んでいます。';
  try{
-  const {units,mappings}=await request('/records');
+  const {units,mappings,tagCatalog}=await request('/records');
+  state.tagCatalog=tagCatalog??null;
   state.units=units.sort((a,b)=>a.managementNumber.localeCompare(b.managementNumber));
   state.mappings=mappings.sort((a,b)=>rentalName(a).localeCompare(rentalName(b),'ja'));
   state.mappingById=new Map(state.mappings.map(row=>[row.id,row]));
+  refreshTagFilter();
   updateGenreFilter(state.view==='rental');
   render();
  }catch(error){el('result-status').textContent=error.message;}
@@ -329,8 +359,30 @@ const sharedFields={
  'power-watts':'powerWatts','rental-price':'rentalPriceYen','manual-url':'manualUrl',
 };
 
+function renderTagEditor(rows,rentals){
+ const inherited=[...new Set(rows.flatMap(row=>catalogTags(row,rentals)))];
+ el('tag-details').hidden=rentals;
+ el('tag-details').open=false;
+ el('inherited-tags').textContent=inherited.length?'レンタル掲載品目のタグ '+inherited.map(tag=>'#'+tag).join(' '):
+  (state.tagCatalog?'レンタルで使われているタグから選べます。':'レンタルのタグを読み込めません。');
+ const choices=[...new Set([...(state.tagCatalog?.tags||[]),...rows.flatMap(row=>row.tags||[])])];
+ el('tag-options').replaceChildren(...choices.map(tag=>{
+  const label=text('label','','tag-option');
+  const input=document.createElement('input');
+  input.type='checkbox';
+  const assigned=rows.filter(row=>row.tags?.includes(tag)).length;
+  const available=state.tagCatalog?.tags.includes(tag);
+  input.checked=assigned===rows.length;
+  input.indeterminate=assigned>0&&assigned<rows.length;
+  input.disabled=!available;
+  input.onchange=()=>state.editing.tagChanges.set(tag,input.checked);
+  label.append(input,document.createTextNode(tag));
+  return label;
+ }));
+}
+
 function openEditor(row,rentals,creating=false,members=null){
- const editing={row,rentals,creating,members,changed:new Set(),legacyIds:new Set(row.legacyEquipmentIds||[])};
+ const editing={row,rentals,creating,members,changed:new Set(),tagChanges:new Map(),legacyIds:new Set(row.legacyEquipmentIds||[])};
  state.editing=editing;
  el('remove-unit').hidden=rentals||creating||!!members;
  el('remove-confirmation').hidden=true;
@@ -352,6 +404,7 @@ function openEditor(row,rentals,creating=false,members=null){
  el('manual-file').value='';
  el('download-manual').disabled=false;
  updateManual();
+ renderTagEditor(members||[row],rentals);
  for(const id of ['ip-field','serial-field','review-field','notes-field'])el(id).hidden=!!members;
  el('condition-field').hidden=rentals||!!members;
  el('rental-field').hidden=rentals||!!members;
@@ -560,6 +613,7 @@ el('confirm-removal').onclick=async()=>{
   photos.delete(row.id);
   el('editor').close();
   updateGenreFilter(false);
+  refreshTagFilter();
   render();
   el('search').focus({preventScroll:true});
   el('result-status').textContent+=` · ${row.managementNumber} を削除しました。`;
@@ -570,7 +624,7 @@ el('confirm-removal').onclick=async()=>{
 el('edit-form').onsubmit=async event=>{
  event.preventDefault();
  if(state.saving||state.editing.photoLoading)return;
- const {row,rentals,creating,members,changed,legacyIds,photoJpeg,removeManual}=state.editing;
+ const {row,rentals,creating,members,changed,tagChanges,legacyIds,photoJpeg,removeManual}=state.editing;
  const body={id:row.id,version:row.version,reviewStatus:el('review-status').value,notes:el('notes').value};
  if(rentals)body.legacyEquipmentIds=[...legacyIds];
  else if(members){
@@ -588,6 +642,11 @@ el('edit-form').onsubmit=async event=>{
   powerWatts:el('power-watts').value===''?null:el('power-watts').valueAsNumber,
   ipAddress:el('ip-address').value,serialNumber:el('serial-number').value,
   genre:el('genre').value,priceYen:el('price').value===''?null:el('price').valueAsNumber,photoJpeg});
+ if(!rentals&&tagChanges.size){
+  const add=[],remove=[];
+  for(const [tag,selected] of tagChanges)(selected?add:remove).push(tag);
+  body.tagPatch={add,remove};
+ }
  setEditorBusy(true);
  el('edit-status').textContent='';
  try{
@@ -598,7 +657,7 @@ el('edit-form').onsubmit=async event=>{
   }
   if(creating)body.prefix=el('new-category').value;
   if(members){
-   if(!changed.size&&body.manualPdf===undefined&&photoJpeg===undefined){el('editor').close();return;}
+   if(!changed.size&&!body.tagPatch&&body.manualPdf===undefined&&photoJpeg===undefined){el('editor').close();return;}
    const {records}=await request('/units/shared',body);
    const updates=new Map(records.map(record=>[record.id,record]));
    if(photoJpeg!==undefined)for(const record of records)photos.set(record.id,Promise.resolve(photoJpeg));
@@ -607,6 +666,7 @@ el('edit-form').onsubmit=async event=>{
    if(updated)state.openGroups.add(groupKey(updated));
    el('editor').close();
    updateGenreFilter(false);
+   refreshTagFilter();
    render();
    if(!focusRecord(row.id))document.querySelector('nav [aria-pressed=true]')?.focus({preventScroll:true});
    el('result-status').textContent+=` · ${records.length} 台の共通情報を保存しました。`;
@@ -625,12 +685,14 @@ el('edit-form').onsubmit=async event=>{
    el('search').value=record.managementNumber;
    el('category').value='';
    el('filter-condition').value='';
+   el('tag-filter').value='';
    state.genre='';
   }
   if(rentals)state.mappingById.set(record.id,record);
   else if(photoJpeg!==undefined)photos.set(record.id,Promise.resolve(photoJpeg));
   el('editor').close();
   updateGenreFilter(rentals);
+  refreshTagFilter();
   render();
   if(!focusRecord(record.id))document.querySelector('nav [aria-pressed=true]')?.focus({preventScroll:true});
   el('result-status').textContent+=creating?` · ${record.managementNumber} を登録しました。`:' · 保存しました。';
@@ -658,6 +720,7 @@ el('clear-search').onclick=()=>{
 };
 el('mapping-status').onchange=render;
 el('category').onchange=render;
+el('tag-filter').onchange=render;
 el('filter-condition').onchange=render;
 el('reload').onclick=load;
 document.querySelectorAll('[data-view]').forEach(button=>{

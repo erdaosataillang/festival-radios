@@ -10,8 +10,8 @@
  <link rel="stylesheet" href="../assets/astryx-ui.css?v=2">
  <link rel="stylesheet" href="../assets/account-header.css?v=lmc-dialog-1">
  <link rel="stylesheet" href="../assets/auth-gate.css?v=account-check-20261208">
- <link rel="stylesheet" href="./inventory.css?v=group-photo-remove-1">
- <script type="module" src="./inventory.js?v=group-photo-remove-1"></script>
+ <link rel="stylesheet" href="./inventory.css?v=catalog-tags-1">
+ <script type="module" src="./inventory.js?v=catalog-tags-1"></script>
 </head>
 <body>
  <header class="app-header"><a href="../" class="brand"><img src="../assets/urakata_logo.svg" alt="" width="28" height="28">裏方部 アプリ</a><span class="header-divider" aria-hidden="true"></span><strong>在庫管理</strong><urakata-account></urakata-account></header>
@@ -37,6 +37,7 @@
    <label id="mapping-filter" hidden>照合状況<select id="mapping-status"><option value="pending_review">確認待ち</option><option value="all">すべて</option><option value="matched">確認済み</option></select></label>
    <label id="condition-filter">状態<select id="filter-condition"><option value="">すべての状態</option></select></label>
   </div>
+  <label class="tag-filter" id="tag-filter-field" hidden>タグ<select id="tag-filter"><option value="">すべてのタグ</option></select></label>
   <p id="result-status" role="status"></p>
   </div>
   <ul id="records"></ul>
@@ -66,6 +67,11 @@
    </div>
    <label id="review-field">照合状況<select id="review-status"><option value="pending_review">確認待ち</option><option value="matched">確認済み</option></select></label>
    <label id="notes-field">備考<textarea id="notes" maxlength="1000" rows="3"></textarea></label>
+   <details id="tag-details">
+    <summary>機材タグ</summary>
+    <p id="inherited-tags"></p>
+    <div id="tag-options" class="tag-options"></div>
+   </details>
    <details id="photo-details">
     <summary id="photo-title">機材写真</summary>
     <div class="photo-edit">
