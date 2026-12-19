@@ -11,10 +11,21 @@ from pathlib import Path, PurePosixPath
 
 SOURCE = 'https://template.kiwisoundworks.com/dl/StageOpenTemplate_svg_20250210.zip'
 ROOT = Path(__file__).resolve().parent.parent / 'receipt-backend' / 'functions'
-raw = Path(sys.argv[1]).read_bytes() if len(sys.argv) > 1 else urllib.request.urlopen(SOURCE, timeout=30).read()
+release = '--release' in sys.argv[1:]
+args = [arg for arg in sys.argv[1:] if arg != '--release']
 out = ROOT / 'kiwi-assets'
-out.mkdir(exist_ok=True)
+metadata = ROOT / 'kiwi-catalog.json'
+expected = json.loads(metadata.read_text(encoding='utf-8')) if release else None
+if release and expected and all(
+    (file := out / (item['id'] + '.svg')).is_file() and file.stat().st_size > 0
+    for item in expected
+):
+    print(f'Verified {len(expected)} SVG symbols for signed-in users.')
+    sys.exit(0)
+
+raw = Path(args[0]).read_bytes() if args else urllib.request.urlopen(SOURCE, timeout=30).read()
 catalog = []
+assets = {}
 with zipfile.ZipFile(io.BytesIO(raw), metadata_encoding='cp932') as archive:
     for entry in archive.infolist():
         path = PurePosixPath(entry.filename)
@@ -41,8 +52,14 @@ with zipfile.ZipFile(io.BytesIO(raw), metadata_encoding='cp932') as archive:
             raise ValueError(f'Invalid SVG bounds: {path}')
         size = max(1, min(20000, round(float(width[1]) * 10))) if width else 60
         key = 'kiwi-' + hashlib.sha256(entry.filename.encode()).hexdigest()[:20]
-        (out / (key + '.svg')).write_bytes(data)
+        assets[key] = data
         catalog.append(dict(id=key, label=path.stem, category=path.parts[1], ratio=max(.02, min(50, w/h)), size=size))
 catalog.sort(key=lambda asset: (asset['category'], asset['label'], asset['id']))
-(ROOT / 'kiwi-catalog.json').write_text(json.dumps(catalog, ensure_ascii=False, separators=(',', ':'))+'\n', encoding='utf-8')
+if release and catalog != expected:
+    raise ValueError('The source SVG archive does not match the committed catalog.')
+out.mkdir(exist_ok=True)
+for key, data in assets.items():
+    (out / (key + '.svg')).write_bytes(data)
+if not release:
+    metadata.write_text(json.dumps(catalog, ensure_ascii=False, separators=(',', ':'))+'\n', encoding='utf-8')
 print(f'Prepared {len(catalog)} SVG symbols for signed-in users.')
