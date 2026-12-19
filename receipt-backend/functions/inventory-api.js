@@ -15,7 +15,10 @@ function view(snapshot,keys){
  const data=snapshot.data();
  const record={id:snapshot.id,version:data?.version??0};
  for(const key of keys)if(data?.[key]!==undefined)record[key]=data[key];
- if(keys===unitKeys)record.hasPhoto=data?.hasPhoto===true;
+ if(keys===unitKeys){
+  record.hasPhoto=data?.hasPhoto===true;
+  record.hasSharedPhoto=!!data?.photoSharedId;
+ }
  return record;
 }
 const unitKeys=['managementNumber','legacyNumber','legacyEquipmentId','legacyUnitIndex','name','maker','legacyStatus',
@@ -42,10 +45,10 @@ async function increaseUnits(db,Timestamp,profile,body){
    if(previous.get('createdBy')!==profile.id||previous.get('sourceId')!==body.sourceId||
       previous.get('count')!==body.count)fail(409,'追加内容を確認してやり直してください。');
    const snapshots=await transaction.getAll(...previous.get('ids').map(id=>units.doc(id)));
-   return snapshots.filter(snapshot=>snapshot.exists).map(snapshot=>view(snapshot,unitKeys));
+   return snapshots.filter(snapshot=>snapshot.exists&&!snapshot.get('archivedAt')).map(snapshot=>view(snapshot,unitKeys));
   }
   const source=await transaction.get(units.doc(body.sourceId));
-  if(!source.exists)fail(404,'元の機材が見つかりません。');
+  if(!source.exists||source.get('archivedAt'))fail(404,'元の機材が見つかりません。');
   const match=source.get('managementNumber')?.match(/^([AICLVP])-(\d+)-\d+$/);
   if(!match)fail(400,'元の機材の管理番号を確認してください。');
   const [,prefix,group]=match;
@@ -64,6 +67,7 @@ async function increaseUnits(db,Timestamp,profile,body){
    const value=source.get(key);
    if(value!==undefined)common[key]=value;
   }
+  if(source.get('photoSharedId'))Object.assign(common,{photoSharedId:source.get('photoSharedId'),hasPhoto:true});
   if(source.get('manualPdfSharedId'))for(const key of ['manualPdfSharedId','manualPdfName','manualPdfParts'])common[key]=source.get(key);
   const records=[];
   for(let offset=1;offset<=body.count;offset++){
@@ -107,8 +111,10 @@ function createInventoryHandler({auth,db,Timestamp}){
    const photoId=req.path.match(/^\/units\/photo\/([A-Za-z0-9_-]{1,100})$/)?.[1];
    if(req.method==='GET'&&photoId){
     const snapshot=await db.doc('equipmentUnits/'+photoId).get();
-    if(!snapshot.exists)fail(404,'台帳の記録が見つかりません。');
-    res.json({photoJpeg:snapshot.get('photoJpeg')??null});return;
+    if(!snapshot.exists||snapshot.get('archivedAt'))fail(404,'台帳の記録が見つかりません。');
+    const sharedId=snapshot.get('photoSharedId');
+    const photo=sharedId?await db.doc('equipmentSharedPhotos/'+sharedId).get():snapshot;
+    res.json({photoJpeg:photo.get('photoJpeg')??null});return;
    }
    const manualId=req.path.match(/^\/units\/manual\/([A-Za-z0-9_-]{1,100})$/)?.[1];
    if(req.method==='GET'&&manualId){
@@ -116,7 +122,7 @@ function createInventoryHandler({auth,db,Timestamp}){
     const result=await db.runTransaction(async transaction=>{
      const snapshot=await transaction.get(ref);
      const count=snapshot.get('manualPdfParts');
-     if(!count)fail(404,'PDFが登録されていません。');
+     if(!count||snapshot.get('archivedAt'))fail(404,'PDFが登録されていません。');
      const sharedId=snapshot.get('manualPdfSharedId');
      const collection=sharedId?db.doc('equipmentSharedManuals/'+sharedId).collection('parts'):ref.collection('manualPdf');
      const parts=await transaction.getAll(...Array.from({length:count},(_,index)=>collection.doc(String(index))));
@@ -127,12 +133,26 @@ function createInventoryHandler({auth,db,Timestamp}){
    }
    if(req.method==='GET'&&req.path==='/records'){
     const [units,mappings]=await Promise.all([
-     db.collection('equipmentUnits').select(...unitKeys,'version','hasPhoto').limit(1001).get(),
+     db.collection('equipmentUnits').select(...unitKeys,'version','hasPhoto','photoSharedId','archivedAt').get(),
      db.collection('equipmentRentalMappings').limit(1001).get(),
     ]);
-    if(units.size>1000||mappings.size>1000)fail(503,'一覧の件数が上限を超えています。');
-    res.json({units:units.docs.map(s=>view(s,unitKeys)),mappings:mappings.docs.map(s=>view(s,mappingKeys))});
+    const active=units.docs.filter(snapshot=>!snapshot.get('archivedAt'));
+    if(active.length>1000||mappings.size>1000)fail(503,'一覧の件数が上限を超えています。');
+    res.json({units:active.map(s=>view(s,unitKeys)),mappings:mappings.docs.map(s=>view(s,mappingKeys))});
     return;
+   }
+   if(req.method==='POST'&&req.path==='/units/remove'){
+    const {id,version}=req.body??{};
+    if(!validId(id)||!Number.isSafeInteger(version)||version<0)fail(400,'削除する機材を確認してください。');
+    const ref=db.doc('equipmentUnits/'+id);
+    await db.runTransaction(async transaction=>{
+     const snapshot=await transaction.get(ref);
+     if(!snapshot.exists)fail(404,'台帳の記録が見つかりません。');
+     if(snapshot.get('archivedAt'))return;
+     if((snapshot.get('version')??0)!==version)fail(409,'機材が更新されました。一覧を更新してからやり直してください。');
+     transaction.update(ref,{archivedAt:Timestamp.now(),archivedBy:profile.id,version:version+1});
+    });
+    res.json({id});return;
    }
    if(req.method==='POST'&&req.path==='/units/increase'){
     res.json({records:await increaseUnits(db,Timestamp,profile,req.body)});return;
@@ -192,19 +212,20 @@ function createInventoryHandler({auth,db,Timestamp}){
        members.some(member=>!validId(member?.id)||!Number.isSafeInteger(member.version)||member.version<0)||
        new Set(members.map(member=>member.id)).size!==members.length||
        !members.some(member=>member.id===body.id))fail(400,'一括編集する機材を確認してください。');
+    const photo=body.photoJpeg?db.collection('equipmentSharedPhotos').doc():null;
     const manual=chunks.length?db.collection('equipmentSharedManuals').doc():null;
     const records=await db.runTransaction(async transaction=>{
      const units=db.collection('equipmentUnits');
      const [listing,snapshots]=await Promise.all([
-      transaction.get(units.select('name','maker','genre','rentalItemId')),
+      transaction.get(units.select('name','maker','genre','rentalItemId','archivedAt')),
       transaction.getAll(...members.map(member=>units.doc(member.id))),
      ]);
-     if(snapshots.some((snapshot,index)=>!snapshot.exists||(snapshot.get('version')??0)!==members[index].version))
+     if(snapshots.some((snapshot,index)=>!snapshot.exists||snapshot.get('archivedAt')||(snapshot.get('version')??0)!==members[index].version))
       fail(409,'機材が更新されました。一覧を更新してからやり直してください。');
      const anchor=snapshots.find(snapshot=>snapshot.id===body.id);
      const name=modelKey(anchor.get('name')||'');
      const maker=modelKey(anchor.get('maker')||'');
-     const candidates=listing.docs.filter(snapshot=>modelKey(snapshot.get('name')||'')===name&&
+     const candidates=listing.docs.filter(snapshot=>!snapshot.get('archivedAt')&&modelKey(snapshot.get('name')||'')===name&&
       modelKey(snapshot.get('maker')||'')===maker&&(name||snapshot.id===anchor.id));
      const mappingIds=[...new Set([...candidates,anchor].map(snapshot=>snapshot.get('rentalItemId')).filter(validId))];
      const mappings=mappingIds.length?await transaction.getAll(...mappingIds.map(id=>db.doc('equipmentRentalMappings/'+id))):[];
@@ -218,6 +239,10 @@ function createInventoryHandler({auth,db,Timestamp}){
      for(const key of ['priceYen','rentalPriceYen','powerWatts'])if(body[key]!==undefined)changes[key]=body[key];
      if(manualUrl!==undefined)changes.manualUrl=manualUrl||null;
      if(pdf!==undefined)Object.assign(changes,{manualPdfName:pdf?.name.trim()??null,manualPdfParts:chunks.length,manualPdfSharedId:manual?.id??null});
+     if(body.photoJpeg!==undefined){
+      Object.assign(changes,{photoJpeg:null,photoSharedId:photo?.id??null,hasPhoto:!!photo});
+      if(photo)transaction.create(photo,{photoJpeg:body.photoJpeg,createdAt:changes.updatedAt});
+     }
      if(manual){
       transaction.create(manual,{createdAt:changes.updatedAt,createdBy:profile.id});
       for(const [index,base64] of chunks.entries())transaction.create(manual.collection('parts').doc(String(index)),{base64});
@@ -227,6 +252,7 @@ function createInventoryHandler({auth,db,Timestamp}){
       transaction.update(snapshot.ref,{...changes,version});
       const record=view(snapshot,unitKeys);
       for(const key of unitKeys)if(changes[key]!==undefined)record[key]=changes[key];
+      if(body.photoJpeg!==undefined)Object.assign(record,{hasPhoto:!!photo,hasSharedPhoto:!!photo});
       return {...record,version};
      });
     });
@@ -235,6 +261,7 @@ function createInventoryHandler({auth,db,Timestamp}){
    const ref=db.doc((unit?'equipmentUnits/':'equipmentRentalMappings/')+body.id);
    const record=await db.runTransaction(async transaction=>{
     const snapshot=await transaction.get(ref);
+    if(unit&&snapshot.get('archivedAt'))fail(404,'台帳の記録が見つかりません。');
     if(creating&&snapshot.exists){
      if(snapshot.get('createdBy')!==profile.id)fail(409,'登録をやり直してください。');
      return view(snapshot,unitKeys);
@@ -273,7 +300,7 @@ function createInventoryHandler({auth,db,Timestamp}){
      if(body.powerWatts!==undefined)changes.powerWatts=body.powerWatts;
      if(body.ipAddress!==undefined)changes.ipAddress=body.ipAddress.trim()||null;
      if(body.serialNumber!==undefined)changes.serialNumber=body.serialNumber.trim()||null;
-     if(body.photoJpeg!==undefined)Object.assign(changes,{photoJpeg:body.photoJpeg,hasPhoto:body.photoJpeg!==null});
+     if(body.photoJpeg!==undefined)Object.assign(changes,{photoJpeg:body.photoJpeg,photoSharedId:null,hasPhoto:body.photoJpeg!==null});
     }else{
      const ids=[...new Set(body.legacyEquipmentIds)];
      const rows=ids.length?await transaction.getAll(...ids.map(id=>db.doc('equipments/'+id))):[];
@@ -296,7 +323,7 @@ function createInventoryHandler({auth,db,Timestamp}){
     const keys=unit?unitKeys:mappingKeys;
     const response=view(snapshot,keys);
     for(const key of ['version',...keys])if(changes[key]!==undefined)response[key]=changes[key];
-    if(unit&&body.photoJpeg!==undefined)response.hasPhoto=changes.hasPhoto;
+    if(unit&&body.photoJpeg!==undefined)Object.assign(response,{hasPhoto:changes.hasPhoto,hasSharedPhoto:false});
     return response;
    });
    res.json({record});

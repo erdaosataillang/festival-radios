@@ -243,3 +243,14 @@ body > .app-header { justify-content: flex-start; gap: .8rem; }
 #increase-form .actions { justify-content: flex-end; }
 #increase-error { color: #a32626; }
 #increase-error:empty { display: none; }
+
+.equipment-label { display: flex; align-items: center; min-width: 0; gap: .65rem; }
+.equipment-label .row-photo { width: 44px; height: 44px; }
+
+#remove-unit { margin-inline-end: auto; }
+.official-ui #editor .danger { color: #932837; border-color: #ebc6ce; }
+.official-ui #editor .danger:hover:not(:disabled) { background: #fceef0; }
+#remove-confirmation { padding: .75rem; border: 1px solid #ebc6ce; border-radius: 8px; background: #fff7f8; }
+#remove-confirmation h3 { margin: 0; font-size: .95rem; }
+#remove-confirmation p { margin: .4rem 0; }
+.remove-actions { display: flex; justify-content: flex-end; gap: .5rem; }
